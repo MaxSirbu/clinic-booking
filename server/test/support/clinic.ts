@@ -98,3 +98,22 @@ export function addUser(clinic: Clinic, name: string, role: "patient" | "admin" 
     role,
   ]);
 }
+
+export async function userOfSpecialist(clinic: Clinic, specialistId: number): Promise<number> {
+  const result = await clinic.pool.query("SELECT user_id FROM specialists WHERE id = $1", [
+    specialistId,
+  ]);
+  return result.rows[0].user_id;
+}
+
+/** Sends a request as the given user, or as a visitor when the user is null. */
+export async function send(
+  clinic: Clinic,
+  userId: number | null,
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
+  url: string,
+  payload?: object,
+) {
+  const headers = userId === null ? {} : await signInAs(clinic, userId);
+  return clinic.app.inject({ method, url, payload, headers });
+}

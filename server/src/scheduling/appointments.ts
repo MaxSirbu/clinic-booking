@@ -121,3 +121,62 @@ export async function findAppointmentFor(db: Db, user: User, id: number): Promis
   if (!allowed) throw notFound("Programarea nu există.");
   return appointment;
 }
+
+export async function listForPatient(db: Db, patientId: number): Promise<Appointment[]> {
+  const result = await db.query<Appointment>(
+    `${SELECT_APPOINTMENTS} WHERE a.patient_id = $1 ORDER BY a.starts_at DESC LIMIT 200`,
+    [patientId],
+  );
+  return result.rows;
+}
+
+/** Appointments between two days (local dates, both included), for one specialist or for all. */
+export async function listAgenda(
+  db: Db,
+  filter: { from: string; days: number; specialistId: number | null; timeZone: string },
+): Promise<Appointment[]> {
+  const result = await db.query<Appointment>(
+    `${SELECT_APPOINTMENTS}
+     WHERE a.starts_at >= $1::date::timestamp AT TIME ZONE $3
+       AND a.starts_at < ($1::date + $2::int)::timestamp AT TIME ZONE $3
+       AND ($4::int IS NULL OR a.specialist_id = $4)
+     ORDER BY a.starts_at, su.full_name`,
+    [filter.from, filter.days, filter.timeZone, filter.specialistId],
+  );
+  return result.rows;
+}
+
+export async function cancel(db: Db, user: User, id: number, now: Date): Promise<Appointment> {
+  await findAppointmentFor(db, user, id);
+  // The conditions are part of the UPDATE, so two clicks at once cannot both succeed.
+  const cancelled = await db.query(
+    `UPDATE appointments SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3
+     WHERE id = $1 AND status IN ('awaiting_payment', 'confirmed') AND starts_at > $2`,
+    [id, now, user.id],
+  );
+  if (cancelled.rowCount === 0) {
+    throw new AppError(409, "cannot_cancel", "Programarea nu mai poate fi anulată.");
+  }
+  return (await findAppointment(db, id))!;
+}
+
+/** After the start time, the specialist or the reception notes whether the patient came. */
+export async function recordOutcome(
+  db: Db,
+  user: User,
+  id: number,
+  outcome: "completed" | "no_show",
+  now: Date,
+): Promise<Appointment> {
+  await findAppointmentFor(db, user, id);
+  // Both outcomes can replace each other, in case someone pressed the wrong button.
+  const updated = await db.query(
+    `UPDATE appointments SET status = $2
+     WHERE id = $1 AND status IN ('confirmed', 'completed', 'no_show') AND starts_at <= $3`,
+    [id, outcome, now],
+  );
+  if (updated.rowCount === 0) {
+    throw new AppError(409, "not_started", "Prezența se notează după ora de început.");
+  }
+  return (await findAppointment(db, id))!;
+}

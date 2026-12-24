@@ -1,4 +1,5 @@
 import type { Db } from "../db/pool.ts";
+import { notFound } from "../errors.ts";
 
 export type Service = {
   id: number;
@@ -46,4 +47,14 @@ export async function listSpecialists(db: Db, options: { includeInactive: boolea
     [options.includeInactive],
   );
   return result.rows;
+}
+
+/** The specialist profile behind a user account. */
+export async function specialistIdOf(db: Db, userId: number): Promise<number> {
+  const result = await db.query<{ id: number }>("SELECT id FROM specialists WHERE user_id = $1", [
+    userId,
+  ]);
+  const id = result.rows[0]?.id;
+  if (id === undefined) throw notFound("Contul nu are un profil de specialist.");
+  return id;
 }
