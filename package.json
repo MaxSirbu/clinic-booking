@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "db": "npm run db -w server",
+    "seed": "npm run seed -w server",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces --if-present",
