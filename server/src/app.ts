@@ -18,6 +18,7 @@ import type { PaymentProvider } from "./payments/provider.ts";
 import { paymentRoutes } from "./payments/routes.ts";
 import { protect } from "./protection.ts";
 import { schedulingRoutes } from "./scheduling/routes.ts";
+import { serveWebsite } from "./website.ts";
 
 /** Everything a route needs. Tests pass their own version. */
 export type Context = {
@@ -28,13 +29,15 @@ export type Context = {
   /** Null when deposits are not collected online. */
   payments: PaymentProvider | null;
   now: () => Date;
+  /** Where the built website is. Tests use their own. */
+  websiteFolder?: string;
 };
 
 function createServer(ctx: Context) {
   return Fastify({
     logger: ctx.config.production ? { level: "info" } : false,
     // Behind the hosting provider's proxy, the visitor's address comes in a header.
-    trustProxy: ctx.config.production && ((_address: string, hop: number) => hop === 0),
+    trustProxy: (_address: string, hop: number) => hop < ctx.config.trustedProxies,
   }).withTypeProvider<TypeBoxTypeProvider>();
 }
 
@@ -62,6 +65,7 @@ export async function buildApp(ctx: Context): Promise<App> {
   adminTimeOffRoutes(app, ctx);
   adminPatientRoutes(app, ctx);
   emailRoutes(app, ctx);
+  await serveWebsite(app, ctx.websiteFolder);
 
   return app;
 }

@@ -5,6 +5,8 @@ export type Config = {
   host: string;
   port: number;
   databaseUrl: string;
+  /** How many proxies stand between the visitor and this server. */
+  trustedProxies: number;
   /** Public address of the site. Used in email links and to check where requests come from. */
   appUrl: string;
   clinicName: string;
@@ -50,7 +52,9 @@ export function loadConfig(env: Env = process.env): Config {
     host: env.HOST ?? "127.0.0.1",
     port,
     databaseUrl: env.DATABASE_URL ?? "postgres://clinic:clinic@127.0.0.1:54329/clinic",
-    appUrl: new URL(env.APP_URL ?? `http://localhost:${port}`).origin,
+    trustedProxies: Number(env.TRUSTED_PROXIES ?? 0),
+    // Render tells its services their own address.
+    appUrl: new URL(env.APP_URL ?? env.RENDER_EXTERNAL_URL ?? `http://localhost:${port}`).origin,
     clinicName: env.CLINIC_NAME ?? "Clinica Demo",
     timeZone: env.CLINIC_TIME_ZONE ?? "Europe/Chisinau",
     currency: env.CURRENCY ?? "MDL",
