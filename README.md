@@ -5,6 +5,9 @@
 Online appointments for a clinic. Patients choose a service, a specialist and a free time;
 specialists see their agenda; the reception manages everything else. The interface is in Romanian.
 
+**[Try the live demo](https://clinic-booking-r4w3.onrender.com)** with the [accounts below](#run-it). The first page can
+take a minute, because the free server sleeps when nobody uses it.
+
 ![Choosing a time: the appointment card on the right fills in as the patient chooses](docs/booking.jpg)
 
 ## What it does
