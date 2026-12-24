@@ -1,0 +1,28 @@
+export type Config = {
+  production: boolean;
+  host: string;
+  port: number;
+  /** Public address of the site. Used in email links and to check where requests come from. */
+  appUrl: string;
+  clinicName: string;
+  /** Working hours are stored as local time, so the clinic's time zone matters. */
+  timeZone: string;
+  currency: string;
+};
+
+type Env = Record<string, string | undefined>;
+
+export function loadConfig(env: Env = process.env): Config {
+  const port = Number(env.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT is not valid.");
+
+  return {
+    production: env.NODE_ENV === "production",
+    host: env.HOST ?? "127.0.0.1",
+    port,
+    appUrl: new URL(env.APP_URL ?? `http://localhost:${port}`).origin,
+    clinicName: env.CLINIC_NAME ?? "Clinica Demo",
+    timeZone: env.CLINIC_TIME_ZONE ?? "Europe/Chisinau",
+    currency: env.CURRENCY ?? "MDL",
+  };
+}
