@@ -4,6 +4,7 @@ import { catalogRoutes } from "./catalog/routes.ts";
 import type { Config } from "./config.ts";
 import type { Pool } from "./db/pool.ts";
 import { handleError } from "./errors.ts";
+import { schedulingRoutes } from "./scheduling/routes.ts";
 
 /** Everything a route needs. Tests pass their own version. */
 export type Context = {
@@ -30,6 +31,7 @@ export async function buildApp(ctx: Context): Promise<App> {
   });
 
   catalogRoutes(app, ctx);
+  schedulingRoutes(app, ctx);
 
   return app;
 }
