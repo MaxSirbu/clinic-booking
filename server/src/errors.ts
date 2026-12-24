@@ -15,12 +15,16 @@ export class AppError extends Error {
 
 export const notFound = (message: string) => new AppError(404, "not_found", message);
 
-/** True when an INSERT or UPDATE failed because the value already exists. */
-export function isUniqueViolation(error: unknown, constraint: string) {
-  return (
-    error instanceof pg.DatabaseError && error.code === "23505" && error.constraint === constraint
-  );
-}
+const brokeRule = (error: unknown, code: string, constraint: string) =>
+  error instanceof pg.DatabaseError && error.code === code && error.constraint === constraint;
+
+/** True when the database refused a value that already exists. */
+export const isUniqueViolation = (error: unknown, constraint: string) =>
+  brokeRule(error, "23505", constraint);
+
+/** True when the database refused a period that overlaps another one. */
+export const isOverlap = (error: unknown, constraint: string) =>
+  brokeRule(error, "23P01", constraint);
 
 export function handleError(
   error: FastifyError | AppError,

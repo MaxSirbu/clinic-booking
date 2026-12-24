@@ -24,3 +24,26 @@ export const SpecialistView = Type.Object({
   active: Type.Boolean(),
   serviceIds: Type.Array(Id),
 });
+
+export const AppointmentView = Type.Object({
+  id: Id,
+  startsAt: Instant,
+  endsAt: Instant,
+  status: Type.Union([
+    Type.Literal("awaiting_payment"),
+    Type.Literal("confirmed"),
+    Type.Literal("completed"),
+    Type.Literal("no_show"),
+    Type.Literal("cancelled"),
+    Type.Literal("expired"),
+  ]),
+  priceCents: Type.Integer(),
+  depositCents: Type.Integer(),
+  serviceName: Type.String(),
+  specialistId: Id,
+  specialistName: Type.String(),
+  patientId: Id,
+  patientName: Type.String(),
+  patientEmail: Type.String(),
+  patientPhone: Type.Union([Type.String(), Type.Null()]),
+});

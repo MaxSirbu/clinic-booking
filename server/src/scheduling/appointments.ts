@@ -1,0 +1,123 @@
+import type { User } from "../auth/sessions.ts";
+import { type Db, inTransaction, type Pool } from "../db/pool.ts";
+import { AppError, isOverlap, notFound } from "../errors.ts";
+import { findFreeStarts } from "./availability.ts";
+
+export type AppointmentStatus =
+  "awaiting_payment" | "confirmed" | "completed" | "no_show" | "cancelled" | "expired";
+
+export type Appointment = {
+  id: number;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
+  priceCents: number;
+  depositCents: number;
+  serviceName: string;
+  specialistId: number;
+  specialistName: string;
+  /** The account of the specialist. Used for access checks, never sent to the browser. */
+  specialistUserId: number;
+  patientId: number;
+  patientName: string;
+  patientEmail: string;
+  patientPhone: string | null;
+};
+
+const SELECT_APPOINTMENTS = `
+  SELECT a.id, a.status,
+         a.starts_at     AS "startsAt",
+         a.ends_at       AS "endsAt",
+         a.price_cents   AS "priceCents",
+         a.deposit_cents AS "depositCents",
+         sv.name         AS "serviceName",
+         sp.id           AS "specialistId",
+         sp.user_id      AS "specialistUserId",
+         su.full_name    AS "specialistName",
+         p.id            AS "patientId",
+         p.full_name     AS "patientName",
+         p.email         AS "patientEmail",
+         p.phone         AS "patientPhone"
+  FROM appointments a
+  JOIN services sv    ON sv.id = a.service_id
+  JOIN specialists sp ON sp.id = a.specialist_id
+  JOIN users su       ON su.id = sp.user_id
+  JOIN users p        ON p.id = a.patient_id
+`;
+
+export async function findAppointment(db: Db, id: number): Promise<Appointment | null> {
+  const result = await db.query<Appointment>(`${SELECT_APPOINTMENTS} WHERE a.id = $1`, [id]);
+  return result.rows[0] ?? null;
+}
+
+const slotTaken = () =>
+  new AppError(409, "slot_taken", "Ora aleasă nu mai este liberă. Alegeți alta.");
+
+export type Booking = {
+  patientId: number;
+  serviceId: number;
+  specialistId: number;
+  startsAt: string;
+};
+
+export async function book(
+  pool: Pool,
+  booking: Booking,
+  clinic: { timeZone: string; now: Date },
+): Promise<Appointment> {
+  const startsAt = new Date(booking.startsAt);
+
+  return inTransaction(pool, async (db) => {
+    // Bookings for the same specialist wait here for each other. Without this, two inserts
+    // could each wait for the other one, and PostgreSQL would have to abort both.
+    // The order (patient, then specialist) is the same everywhere, for the same reason.
+    const patient = await db.query(
+      "SELECT 1 FROM users WHERE id = $1 AND role = 'patient' FOR NO KEY UPDATE",
+      [booking.patientId],
+    );
+    if (patient.rowCount === 0) throw notFound("Pacientul nu există.");
+    await db.query("SELECT 1 FROM specialists WHERE id = $1 FOR NO KEY UPDATE", [
+      booking.specialistId,
+    ]);
+
+    const day = await db.query<{ date: string }>(
+      "SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS date",
+      [startsAt, clinic.timeZone],
+    );
+    const free = await findFreeStarts(db, { ...booking, from: day.rows[0]!.date, days: 1 }, clinic);
+    if (!free.includes(startsAt.toISOString())) throw slotTaken();
+
+    const created = await db.query<{ id: number }>(
+      `INSERT INTO appointments
+         (patient_id, specialist_id, service_id, starts_at, ends_at,
+          price_cents, deposit_cents, created_at)
+       SELECT $1, $2, id, $4, $4::timestamptz + make_interval(mins => duration_minutes),
+              price_cents, deposit_cents, $5
+       FROM services WHERE id = $3
+       RETURNING id`,
+      [booking.patientId, booking.specialistId, booking.serviceId, startsAt, clinic.now],
+    );
+    return (await findAppointment(db, created.rows[0]!.id))!;
+  }).catch((error) => {
+    if (isOverlap(error, "specialist_is_free")) throw slotTaken();
+    if (isOverlap(error, "patient_is_free")) {
+      throw new AppError(409, "patient_busy", "Pacientul are deja o programare la această oră.");
+    }
+    throw error;
+  });
+}
+
+/**
+ * Finds an appointment this person may work with. For anyone else it "does not exist":
+ * even the fact that somebody has an appointment is private.
+ */
+export async function findAppointmentFor(db: Db, user: User, id: number): Promise<Appointment> {
+  const appointment = await findAppointment(db, id);
+  const allowed =
+    appointment &&
+    (user.role === "admin" ||
+      appointment.patientId === user.id ||
+      appointment.specialistUserId === user.id);
+  if (!allowed) throw notFound("Programarea nu există.");
+  return appointment;
+}

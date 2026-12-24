@@ -52,7 +52,11 @@ export async function findFreeStarts(
 
   const busy = await db.query<Row>(
     `SELECT starts_at AS "startsAt", ends_at AS "endsAt" FROM time_off
-     WHERE specialist_id = $1 AND tstzrange(starts_at, ends_at) && tstzrange($2, $3)`,
+     WHERE specialist_id = $1 AND tstzrange(starts_at, ends_at) && tstzrange($2, $3)
+     UNION ALL
+     SELECT starts_at, ends_at FROM appointments
+     WHERE specialist_id = $1 AND tstzrange(starts_at, ends_at) && tstzrange($2, $3)
+       AND status NOT IN ('cancelled', 'expired')`,
     [request.specialistId, first, last],
   );
 
