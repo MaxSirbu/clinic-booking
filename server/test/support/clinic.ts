@@ -1,0 +1,85 @@
+import { buildApp, type Context } from "../../src/app.ts";
+import { loadConfig } from "../../src/config.ts";
+import { createTestDatabase } from "./database.ts";
+
+/** Monday, 1 March 2027, 08:00 in Chisinau (UTC+2). Tests always start at this moment. */
+export const MONDAY_8AM = "2027-03-01T06:00:00.000Z";
+
+/** A running app with an empty database and a clock the test controls. */
+export async function openClinic(overrides: Partial<Context> = {}) {
+  const database = await createTestDatabase();
+  const clock = { now: new Date(MONDAY_8AM) };
+  const ctx: Context = {
+    config: loadConfig({}),
+    pool: database.pool,
+    now: () => clock.now,
+    ...overrides,
+  };
+  const app = await buildApp(ctx);
+
+  return {
+    app,
+    ctx,
+    clock,
+    pool: database.pool,
+    close: async () => {
+      await app.close();
+      await database.drop();
+    },
+  };
+}
+
+export type Clinic = Awaited<ReturnType<typeof openClinic>>;
+
+async function insertId(clinic: Clinic, sql: string, values: unknown[]): Promise<number> {
+  const result = await clinic.pool.query<{ id: number }>(`${sql} RETURNING id`, values);
+  return result.rows[0]!.id;
+}
+
+export function addService(
+  clinic: Clinic,
+  service: { name: string; minutes?: number; price?: number; deposit?: number; active?: boolean },
+) {
+  return insertId(
+    clinic,
+    `INSERT INTO services (name, duration_minutes, price_cents, deposit_cents, active)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [
+      service.name,
+      service.minutes ?? 60,
+      service.price ?? 30_000,
+      service.deposit ?? 0,
+      service.active ?? true,
+    ],
+  );
+}
+
+/** Adds a specialist who works Monday to Friday, 09:00-12:00 and 13:00-17:00. */
+export async function addSpecialist(
+  clinic: Clinic,
+  specialist: { name: string; serviceIds: number[]; active?: boolean },
+) {
+  const userId = await insertId(
+    clinic,
+    "INSERT INTO users (email, full_name, role) VALUES ($1, $2, 'specialist')",
+    [`${specialist.name.toLowerCase()}@clinic.test`, specialist.name],
+  );
+  const id = await insertId(
+    clinic,
+    "INSERT INTO specialists (user_id, title, active) VALUES ($1, 'Kinetoterapeut', $2)",
+    [userId, specialist.active ?? true],
+  );
+  await clinic.pool.query("INSERT INTO specialist_services SELECT $1, unnest($2::int[])", [
+    id,
+    specialist.serviceIds,
+  ]);
+  await clinic.pool.query(
+    `INSERT INTO working_hours (specialist_id, weekday, start_time, end_time)
+     SELECT $1, day, hours.start_time, hours.end_time
+     FROM generate_series(1, 5) AS day,
+          (VALUES (time '09:00', time '12:00'), (time '13:00', time '17:00'))
+            AS hours (start_time, end_time)`,
+    [id],
+  );
+  return id;
+}
