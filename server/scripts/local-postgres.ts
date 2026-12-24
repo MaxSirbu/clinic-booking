@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import EmbeddedPostgres from "embedded-postgres";
 
 /** Starts a real PostgreSQL server for local work, without Docker. Data stays in .data/. */
-export async function startLocalPostgres(folder: string, port: number) {
+export async function startLocalPostgres(folder: string, port: number, flags: string[] = []) {
   const databaseDir = fileURLToPath(new URL(`../../.data/${folder}`, import.meta.url));
   const server = new EmbeddedPostgres({
     databaseDir,
@@ -12,6 +12,7 @@ export async function startLocalPostgres(folder: string, port: number) {
     password: "clinic",
     persistent: true,
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
+    postgresFlags: flags,
     onLog: () => {},
   });
   if (!existsSync(`${databaseDir}/PG_VERSION`)) await server.initialise();
