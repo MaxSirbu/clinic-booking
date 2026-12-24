@@ -3,6 +3,7 @@ import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation } from "../errors.ts";
+import { sensitive } from "../protection.ts";
 import { Id } from "../schemas.ts";
 import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
 import { hashPassword, passwordMatches } from "./passwords.ts";
@@ -32,6 +33,7 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
   app.post(
     "/api/auth/register",
     {
+      config: sensitive,
       schema: {
         tags: ["Account"],
         summary: "Create a patient account and sign in",
@@ -73,6 +75,7 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
   app.post(
     "/api/auth/login",
     {
+      config: sensitive,
       schema: {
         tags: ["Account"],
         summary: "Sign in",
