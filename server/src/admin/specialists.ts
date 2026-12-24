@@ -1,6 +1,7 @@
 import { type Static, Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
+import { sendPasswordLink } from "../auth/password-links.ts";
 import { type Db, inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation, notFound } from "../errors.ts";
 import { Id, IdParams, SpecialistView } from "../schemas.ts";
@@ -68,7 +69,7 @@ function checkShifts(shifts: Shift[]) {
   });
 }
 
-export function adminSpecialistRoutes(app: App, { pool }: Context) {
+export function adminSpecialistRoutes(app: App, { config, pool, now }: Context) {
   const onRequest = allow("admin");
   const tags = ["Administration"];
 
@@ -91,7 +92,7 @@ export function adminSpecialistRoutes(app: App, { pool }: Context) {
       onRequest,
       schema: {
         tags,
-        summary: "Add a specialist, together with their account",
+        summary: "Add a specialist and invite them by email to choose a password",
         body: Type.Object({
           ...Profile.properties,
           email: Type.String({ format: "email", maxLength: 254 }),
@@ -112,6 +113,8 @@ export function adminSpecialistRoutes(app: App, { pool }: Context) {
           [user.rows[0]!.id, title.trim(), bio.trim(), active],
         );
         await setServices(db, specialist.rows[0]!.id, serviceIds);
+        const account = { id: user.rows[0]!.id, email: email.trim(), fullName: name.trim() };
+        await sendPasswordLink(db, account, "invited", config, now());
         return specialist.rows[0]!.id;
       }).catch((error) => {
         if (isUniqueViolation(error, "users_email_unique")) {

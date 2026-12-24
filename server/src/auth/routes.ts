@@ -6,11 +6,12 @@ import { AppError, isUniqueViolation } from "../errors.ts";
 import { sensitive } from "../protection.ts";
 import { Id } from "../schemas.ts";
 import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
+import { choosePasswordWithLink, sendPasswordLink } from "./password-links.ts";
 import { hashPassword, passwordMatches } from "./passwords.ts";
 import { createSession, deleteSession, SESSION_DAYS, type User } from "./sessions.ts";
 
 const Email = Type.String({ format: "email", maxLength: 254 });
-export const Password = Type.String({ minLength: 10, maxLength: 200 });
+const Password = Type.String({ minLength: 10, maxLength: 200 });
 
 const UserView = Type.Object({
   id: Id,
@@ -106,6 +107,49 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
       const token = request.cookies[SESSION_COOKIE];
       if (token) await deleteSession(pool, token);
       reply.clearCookie(SESSION_COOKIE, cookie);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    "/api/auth/forgot-password",
+    {
+      config: sensitive,
+      schema: {
+        tags: ["Account"],
+        summary: "Email a link for choosing a new password",
+        description: "Answers the same whether or not the account exists.",
+        body: Type.Object({ email: Email }),
+        response: { 204: Type.Null() },
+      },
+    },
+    async (request, reply) => {
+      const found = await pool.query<User>(
+        `SELECT id, email, full_name AS "fullName", role FROM users
+         WHERE lower(email) = lower($1)`,
+        [request.body.email.trim()],
+      );
+      const user = found.rows[0];
+      if (user) {
+        await inTransaction(pool, (db) => sendPasswordLink(db, user, "forgotten", config, now()));
+      }
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    "/api/auth/choose-password",
+    {
+      config: sensitive,
+      schema: {
+        tags: ["Account"],
+        summary: "Choose a password with the link from the email",
+        body: Type.Object({ token: Type.String({ maxLength: 100 }), password: Password }),
+        response: { 204: Type.Null() },
+      },
+    },
+    async (request, reply) => {
+      await choosePasswordWithLink(pool, request.body.token, request.body.password, now());
       return reply.code(204).send(null);
     },
   );

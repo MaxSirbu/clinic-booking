@@ -48,3 +48,26 @@ export const reminder = (config: Config, a: Appointment) =>
   message(config, a, "Vă așteptăm în curând", [
     `Vă reamintim de programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`,
   ]);
+
+export function choosePassword(
+  config: Config,
+  user: { fullName: string },
+  link: string,
+  reason: "forgotten" | "invited",
+) {
+  const invited = reason === "invited";
+  return {
+    subject: invited ? "Contul dumneavoastră la clinică" : "Alegeți o parolă nouă",
+    body: [
+      `Bună ziua, ${user.fullName},`,
+      invited
+        ? `Vi s-a creat un cont de specialist la ${config.clinicName}. Alegeți parola aici:`
+        : "Ați cerut o parolă nouă. O puteți alege aici:",
+      link,
+      invited
+        ? "Linkul este valabil 7 zile."
+        : "Linkul este valabil o oră. Dacă nu ați cerut dumneavoastră acest lucru, ignorați mesajul.",
+      config.clinicName,
+    ].join("\n\n"),
+  };
+}

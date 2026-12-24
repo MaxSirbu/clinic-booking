@@ -7,6 +7,7 @@ export async function runJobs({ config, pool, mailer, now }: Context) {
   await queueReminders(pool, config, now());
   if (mailer) await sendWaitingEmails(pool, mailer, now());
   await pool.query("DELETE FROM sessions WHERE expires_at <= $1", [now()]);
+  await pool.query("DELETE FROM password_links WHERE expires_at <= $1", [now()]);
 }
 
 /** Runs the jobs every few seconds, never two rounds at once. Returns a function that stops them. */
