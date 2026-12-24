@@ -6,10 +6,15 @@ import { Failure, Field, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { meQuery, useMe } from "../queries.ts";
 
+export type WayBack = { page: string; ownerId?: number };
+
 /** Where to go after signing in: back to the page that asked for it, or to the usual one. */
 export function useWayBack(): (user: UserView) => string {
-  const state = useLocation().state as { back?: string } | null;
-  return (user) => state?.back ?? (user.role === "patient" ? "/programari" : "/agenda");
+  const back = useLocation().state as WayBack | null;
+  return (user) => {
+    if (back && (back.ownerId ?? user.id) === user.id) return back.page;
+    return user.role === "patient" ? "/programari" : "/agenda";
+  };
 }
 
 export function SignIn() {

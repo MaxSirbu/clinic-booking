@@ -11,6 +11,7 @@ import { WeekPicker } from "../components/WeekPicker.tsx";
 import { type Draft, useDraft } from "../draft.ts";
 import { minutes, useFormat } from "../format.ts";
 import { useClinic, useMe, useServices, useSpecialists } from "../queries.ts";
+import type { WayBack } from "./SignIn.tsx";
 
 export function Booking() {
   const clinic = useClinic();
@@ -172,7 +173,7 @@ export function Booking() {
             {byReception && startsAt && <PatientPicker value={patient} onChange={setPatient} />}
             <Failure error={confirm.error} />
             {startsAt && !me && (
-              <Link className="button" to="/intrare" state={{ back: "/" }}>
+              <Link className="button" to="/intrare" state={{ page: "/" } satisfies WayBack}>
                 Intrați în cont și confirmați
               </Link>
             )}

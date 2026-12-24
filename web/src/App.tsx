@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import type { UserView } from "../../server/src/schemas.ts";
 import { Layout } from "./components/Layout.tsx";
@@ -16,7 +16,7 @@ import { DemoPayment } from "./pages/DemoPayment.tsx";
 import { ForgotPassword } from "./pages/ForgotPassword.tsx";
 import { MyAppointments } from "./pages/MyAppointments.tsx";
 import { Register } from "./pages/Register.tsx";
-import { SignIn } from "./pages/SignIn.tsx";
+import { SignIn, type WayBack } from "./pages/SignIn.tsx";
 import { useMe } from "./queries.ts";
 
 /**
@@ -25,8 +25,13 @@ import { useMe } from "./queries.ts";
  */
 function Only(props: { roles?: UserView["role"][]; children: ReactNode }) {
   const me = useMe();
+  // Who was here before signing out. The page is theirs, so nobody else is sent back to it.
+  const [owner] = useState(me);
   const { pathname } = useLocation();
-  if (!me) return <Navigate to="/intrare" replace state={{ back: pathname }} />;
+  if (!me) {
+    const wayBack: WayBack = { page: pathname, ownerId: owner?.id };
+    return <Navigate to="/intrare" replace state={wayBack} />;
+  }
   if (props.roles && !props.roles.includes(me.role)) return <NotFound />;
   return props.children;
 }
