@@ -1,5 +1,7 @@
 # docker compose up                 PostgreSQL and a mailbox, for working on the project
 # docker compose --profile app up   the whole application, on http://localhost:3000
+name: clinic-booking
+
 services:
   db:
     image: postgres:18-alpine
