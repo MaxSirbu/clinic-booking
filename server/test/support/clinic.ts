@@ -21,6 +21,7 @@ export async function openClinic(overrides: Partial<Context> = {}) {
         mailbox.received.push(email);
       },
     },
+    payments: null,
     now: () => clock.now,
     ...overrides,
   };

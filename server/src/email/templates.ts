@@ -36,12 +36,22 @@ export const bookingConfirmed = (config: Config, a: Appointment) =>
     "Dacă nu mai puteți ajunge, anulați din contul dumneavoastră.",
   ]);
 
+/** What happens to the deposit, when one was paid. */
+function aboutDeposit(a: Appointment): string[] {
+  if (a.paymentStatus === "refund_due") return ["Avansul plătit vă va fi returnat."];
+  if (a.paymentStatus === "paid") {
+    return ["Avansul nu se returnează, pentru că ați anulat cu mai puțin de 24 de ore înainte."];
+  }
+  return [];
+}
+
 export const bookingCancelled = (config: Config, a: Appointment, byPatient: boolean) =>
   message(config, a, "Programare anulată", [
     byPatient
       ? `Ați anulat programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`
       : `Clinica a anulat programarea de ${when(config, a.startsAt)}, la ${a.specialistName}. ` +
         "Ne pare rău. Puteți alege altă oră pe site.",
+    ...aboutDeposit(a),
   ]);
 
 export const reminder = (config: Config, a: Appointment) =>
@@ -71,3 +81,9 @@ export function choosePassword(
     ].join("\n\n"),
   };
 }
+
+export const paidTooLate = (config: Config, a: Appointment) =>
+  message(config, a, "Plata a ajuns prea târziu", [
+    `Am primit avansul pentru ${when(config, a.startsAt)}, dar programarea nu mai era valabilă.`,
+    "Avansul vă va fi returnat. Puteți alege altă oră pe site.",
+  ]);

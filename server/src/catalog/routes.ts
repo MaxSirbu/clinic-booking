@@ -1,20 +1,23 @@
 import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
+import { FREE_CANCELLATION } from "../scheduling/rules.ts";
 import { ServiceView, SpecialistView } from "../schemas.ts";
 import { listServices, listSpecialists } from "./queries.ts";
 
-export function catalogRoutes(app: App, { config, pool }: Context) {
+export function catalogRoutes(app: App, { config, pool, payments }: Context) {
   app.get(
     "/api/clinic",
     {
       schema: {
         tags: ["Catalog"],
-        summary: "Name, time zone and currency of the clinic",
+        summary: "Name, time zone and rules of the clinic",
         response: {
           200: Type.Object({
             name: Type.String(),
             timeZone: Type.String(),
             currency: Type.String(),
+            depositsOnline: Type.Boolean(),
+            freeCancellationHours: Type.Integer(),
           }),
         },
       },
@@ -23,6 +26,8 @@ export function catalogRoutes(app: App, { config, pool }: Context) {
       name: config.clinicName,
       timeZone: config.timeZone,
       currency: config.currency,
+      depositsOnline: payments !== null,
+      freeCancellationHours: FREE_CANCELLATION / (60 * 60_000),
     }),
   );
 

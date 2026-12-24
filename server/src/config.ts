@@ -1,3 +1,5 @@
+type PaymentMode = "off" | "demo" | "stripe";
+
 export type Config = {
   production: boolean;
   host: string;
@@ -12,9 +14,32 @@ export type Config = {
   /** For example smtp://user:password@mail.example.com:587 */
   smtpUrl: string | null;
   emailFrom: string;
+  payments: PaymentMode;
+  stripeSecretKey: string;
+  stripeWebhookSecret: string;
 };
 
 type Env = Record<string, string | undefined>;
+
+function readPayments(
+  env: Env,
+): Pick<Config, "payments" | "stripeSecretKey" | "stripeWebhookSecret"> {
+  const stripeSecretKey = env.STRIPE_SECRET_KEY ?? "";
+  const stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET ?? "";
+  const payments = env.PAYMENTS || (env.NODE_ENV === "production" ? "off" : "demo");
+
+  if (payments !== "off" && payments !== "demo" && payments !== "stripe") {
+    throw new Error("PAYMENTS must be off, demo or stripe.");
+  }
+  if (payments === "stripe") {
+    // This project was only ever tried with Stripe's test mode.
+    if (!stripeSecretKey.startsWith("sk_test_")) {
+      throw new Error("STRIPE_SECRET_KEY must be a test key (sk_test_...).");
+    }
+    if (!stripeWebhookSecret) throw new Error("STRIPE_WEBHOOK_SECRET is missing.");
+  }
+  return { payments, stripeSecretKey, stripeWebhookSecret };
+}
 
 export function loadConfig(env: Env = process.env): Config {
   const port = Number(env.PORT ?? 3000);
@@ -31,5 +56,6 @@ export function loadConfig(env: Env = process.env): Config {
     currency: env.CURRENCY ?? "MDL",
     smtpUrl: env.SMTP_URL || null,
     emailFrom: env.EMAIL_FROM ?? "Clinica Demo <programari@clinic.example>",
+    ...readPayments(env),
   };
 }

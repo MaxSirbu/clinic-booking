@@ -5,6 +5,7 @@ import { queueEmail } from "../email/outbox.ts";
 import { bookingCancelled, bookingConfirmed } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
 import { findFreeStarts } from "./availability.ts";
+import { FREE_CANCELLATION, PAYMENT_TIME } from "./rules.ts";
 
 export type AppointmentStatus =
   "awaiting_payment" | "confirmed" | "completed" | "no_show" | "cancelled" | "expired";
@@ -16,6 +17,8 @@ export type Appointment = {
   status: AppointmentStatus;
   priceCents: number;
   depositCents: number;
+  holdExpiresAt: string | null;
+  paymentStatus: "pending" | "paid" | "refund_due" | "refunded" | null;
   serviceName: string;
   specialistId: number;
   specialistName: string;
@@ -33,6 +36,8 @@ const SELECT_APPOINTMENTS = `
          a.ends_at       AS "endsAt",
          a.price_cents   AS "priceCents",
          a.deposit_cents AS "depositCents",
+         a.hold_expires_at AS "holdExpiresAt",
+         pay.status      AS "paymentStatus",
          sv.name         AS "serviceName",
          sp.id           AS "specialistId",
          sp.user_id      AS "specialistUserId",
@@ -46,6 +51,7 @@ const SELECT_APPOINTMENTS = `
   JOIN specialists sp ON sp.id = a.specialist_id
   JOIN users su       ON su.id = sp.user_id
   JOIN users p        ON p.id = a.patient_id
+  LEFT JOIN payments pay ON pay.appointment_id = a.id
 `;
 
 export async function findAppointment(db: Db, id: number): Promise<Appointment | null> {
@@ -61,6 +67,8 @@ export type Booking = {
   serviceId: number;
   specialistId: number;
   startsAt: string;
+  /** Hold the time until the deposit is paid, if the service has one. */
+  askDeposit: boolean;
 };
 
 export async function book(
@@ -98,19 +106,29 @@ export async function book(
     const created = await db.query<{ id: number }>(
       `INSERT INTO appointments
          (patient_id, specialist_id, service_id, starts_at, ends_at,
-          price_cents, deposit_cents, created_at)
+          price_cents, deposit_cents, created_at, status, hold_expires_at)
        SELECT $1, $2, id, $4, $4::timestamptz + make_interval(mins => duration_minutes),
-              price_cents, deposit_cents, $5
-       FROM services WHERE id = $3
+              price_cents, deposit_cents, $5,
+              CASE WHEN held THEN 'awaiting_payment' ELSE 'confirmed' END::appointment_status,
+              CASE WHEN held THEN $7::timestamptz END
+       FROM services, LATERAL (SELECT $6::boolean AND deposit_cents > 0 AS held) AS deposit
+       WHERE id = $3
        RETURNING id`,
-      [booking.patientId, booking.specialistId, booking.serviceId, startsAt, now],
+      [
+        booking.patientId,
+        booking.specialistId,
+        booking.serviceId,
+        startsAt,
+        now,
+        booking.askDeposit,
+        new Date(now.getTime() + PAYMENT_TIME),
+      ],
     );
     const appointment = (await findAppointment(db, created.rows[0]!.id))!;
-    await queueEmail(
-      db,
-      { kind: "booking_confirmed", ...bookingConfirmed(config, appointment) },
-      now,
-    );
+    if (appointment.status === "confirmed") {
+      const email = bookingConfirmed(config, appointment);
+      await queueEmail(db, { kind: "booking_confirmed", ...email }, now);
+    }
     return appointment;
   }).catch((error) => {
     if (isOverlap(error, "specialist_is_free")) throw slotTaken();
@@ -168,18 +186,27 @@ export async function cancel(
   now: Date,
 ): Promise<Appointment> {
   return inTransaction(pool, async (db) => {
-    await findAppointmentFor(db, user, id);
+    const { patientId, startsAt } = await findAppointmentFor(db, user, id);
     // The conditions are part of the UPDATE, so two clicks at once cannot both succeed.
     const cancelled = await db.query(
-      `UPDATE appointments SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3
+      `UPDATE appointments
+       SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3, hold_expires_at = NULL
        WHERE id = $1 AND status IN ('awaiting_payment', 'confirmed') AND starts_at > $2`,
       [id, now, user.id],
     );
     if (cancelled.rowCount === 0) {
       throw new AppError(409, "cannot_cancel", "Programarea nu mai poate fi anulată.");
     }
+
+    const byPatient = user.id === patientId;
+    const early = Date.parse(startsAt) - now.getTime() >= FREE_CANCELLATION;
+    if (!byPatient || early) {
+      await db.query(
+        "UPDATE payments SET status = 'refund_due' WHERE appointment_id = $1 AND status = 'paid'",
+        [id],
+      );
+    }
     const appointment = (await findAppointment(db, id))!;
-    const byPatient = user.id === appointment.patientId;
     await queueEmail(
       db,
       { kind: "booking_cancelled", ...bookingCancelled(config, appointment, byPatient) },
@@ -219,6 +246,13 @@ export async function appointmentsToRemind(db: Db, now: Date): Promise<Appointme
        AND a.created_at < a.starts_at - interval '24 hours'
        AND NOT EXISTS (SELECT 1 FROM emails WHERE once_key = 'reminder:' || a.id)`,
     [now],
+  );
+  return result.rows;
+}
+
+export async function listRefundsDue(db: Db): Promise<Appointment[]> {
+  const result = await db.query<Appointment>(
+    `${SELECT_APPOINTMENTS} WHERE pay.status = 'refund_due' ORDER BY pay.paid_at`,
   );
   return result.rows;
 }

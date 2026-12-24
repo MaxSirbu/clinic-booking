@@ -4,12 +4,19 @@ import { migrate } from "./db/migrate.ts";
 import { createPool } from "./db/pool.ts";
 import { createMailer } from "./email/mailer.ts";
 import { startJobs } from "./jobs.ts";
+import { createPaymentProvider } from "./payments/provider.ts";
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 await migrate(pool);
 
-const ctx: Context = { config, pool, mailer: createMailer(config), now: () => new Date() };
+const ctx: Context = {
+  config,
+  pool,
+  mailer: createMailer(config),
+  payments: createPaymentProvider(config),
+  now: () => new Date(),
+};
 const app = await buildApp(ctx);
 const stopJobs = startJobs(ctx);
 

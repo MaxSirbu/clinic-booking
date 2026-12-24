@@ -14,6 +14,8 @@ import { documentApi } from "./docs.ts";
 import type { Mailer } from "./email/outbox.ts";
 import { emailRoutes } from "./email/routes.ts";
 import { handleError } from "./errors.ts";
+import type { PaymentProvider } from "./payments/provider.ts";
+import { paymentRoutes } from "./payments/routes.ts";
 import { protect } from "./protection.ts";
 import { schedulingRoutes } from "./scheduling/routes.ts";
 
@@ -23,6 +25,8 @@ export type Context = {
   pool: Pool;
   /** Null when no mail server is configured. */
   mailer: Mailer | null;
+  /** Null when deposits are not collected online. */
+  payments: PaymentProvider | null;
   now: () => Date;
 };
 
@@ -52,6 +56,7 @@ export async function buildApp(ctx: Context): Promise<App> {
   authRoutes(app, ctx);
   catalogRoutes(app, ctx);
   schedulingRoutes(app, ctx);
+  paymentRoutes(app, ctx);
   adminServiceRoutes(app, ctx);
   adminSpecialistRoutes(app, ctx);
   adminTimeOffRoutes(app, ctx);

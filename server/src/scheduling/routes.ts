@@ -14,7 +14,7 @@ import {
 } from "./appointments.ts";
 import { findFreeStarts } from "./availability.ts";
 
-export function schedulingRoutes(app: App, { config, pool, now }: Context) {
+export function schedulingRoutes(app: App, { config, pool, payments, now }: Context) {
   app.get(
     "/api/availability",
     {
@@ -61,7 +61,12 @@ export function schedulingRoutes(app: App, { config, pool, now }: Context) {
       if (patientId === undefined) {
         throw new AppError(400, "patient_missing", "Alegeți pacientul.");
       }
-      const appointment = await book(pool, { ...request.body, patientId }, config, now());
+      const appointment = await book(
+        pool, // At the reception the deposit is paid in person.
+        { ...request.body, patientId, askDeposit: payments !== null && user.role === "patient" },
+        config,
+        now(),
+      );
       return reply.code(201).send(appointment);
     },
   );

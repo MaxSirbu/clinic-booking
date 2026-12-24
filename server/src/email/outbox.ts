@@ -5,7 +5,7 @@ export type Email = { to: string; subject: string; body: string };
 export type Mailer = { send(email: Email): Promise<void> };
 
 export type EmailKind =
-  "booking_confirmed" | "booking_cancelled" | "reminder" | "payment_needed" | "choose_password";
+  "booking_confirmed" | "booking_cancelled" | "reminder" | "paid_too_late" | "choose_password";
 
 const MAX_ATTEMPTS = 6;
 const MINUTE = 60_000;
