@@ -7,7 +7,7 @@ services:
     plan: free
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass # Never publish a version whose tests failed.
-    dockerCommand: sh -c "node server/src/seed.ts && exec node server/src/main.ts"
+    dockerCommand: node server/src/demo.ts
     envVars:
       - key: DATABASE_URL
         fromDatabase:

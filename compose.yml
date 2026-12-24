@@ -24,7 +24,7 @@ services:
   app:
     profiles: [app]
     build: .
-    command: sh -c "node server/src/seed.ts && exec node server/src/main.ts"
+    command: node server/src/demo.ts
     environment:
       DATABASE_URL: postgres://clinic:clinic@db:5432/clinic
       APP_URL: http://localhost:3000
