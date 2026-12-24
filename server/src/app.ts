@@ -10,6 +10,7 @@ import { authRoutes } from "./auth/routes.ts";
 import { catalogRoutes } from "./catalog/routes.ts";
 import type { Config } from "./config.ts";
 import type { Pool } from "./db/pool.ts";
+import { documentApi } from "./docs.ts";
 import { handleError } from "./errors.ts";
 import { protect } from "./protection.ts";
 import { schedulingRoutes } from "./scheduling/routes.ts";
@@ -37,8 +38,9 @@ export async function buildApp(ctx: Context): Promise<App> {
   await protect(app, ctx);
   await app.register(cookie);
   identifyUsers(app, ctx);
+  await documentApi(app);
 
-  app.get("/api/health", async () => {
+  app.get("/api/health", { schema: { hide: true } }, async () => {
     await ctx.pool.query("SELECT 1");
     return { ok: true };
   });
