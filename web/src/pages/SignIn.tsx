@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation } from "react-router";
 import type { UserView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
-import { Failure, Field, text } from "../components/form.tsx";
+import { Failure, Field, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { meQuery, useMe } from "../queries.ts";
 
@@ -30,7 +30,7 @@ export function SignIn() {
   if (me) return <Navigate to={wayBack(me)} replace />;
   return (
     <Page title="Intrați în cont" narrow>
-      <form action={(form) => signIn.mutate(form)}>
+      <form onSubmit={onSubmit(signIn.mutate)}>
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field
           label="Parola"

@@ -19,7 +19,8 @@ if (!process.env.DATABASE_URL && !(await isOpen(DB_PORT))) {
   await startLocalPostgres("postgres", DB_PORT);
 }
 
-const env = { APP_URL: "http://localhost:5173", ...process.env };
+// The API's port is fixed here, because the website's proxy points to it.
+const env = { APP_URL: "http://localhost:5173", ...process.env, PORT: "3000" };
 const node = (args: string[], cwd: string) =>
   spawn(process.execPath, args, { cwd, env, stdio: "inherit" });
 

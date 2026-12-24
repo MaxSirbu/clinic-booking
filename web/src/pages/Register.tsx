@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation } from "react-router";
 import type { UserView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
-import { Failure, Field, text } from "../components/form.tsx";
+import { Failure, Field, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { meQuery, useMe } from "../queries.ts";
 import { useWayBack } from "./SignIn.tsx";
@@ -28,7 +28,7 @@ export function Register() {
   return (
     <Page title="Creați un cont" narrow>
       <p>Aveți nevoie de cont ca să vedeți și să anulați programările.</p>
-      <form action={(form) => register.mutate(form)}>
+      <form onSubmit={onSubmit(register.mutate)}>
         <Field label="Nume și prenume" name="fullName" autoComplete="name" minLength={2} required />
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field

@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, type ReactNode, useId } from "react";
+import { type FormEvent, type InputHTMLAttributes, type ReactNode, useId } from "react";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string };
 
@@ -40,3 +40,9 @@ export function ListState(props: {
 
 /** Reads a text field of a submitted form. */
 export const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+/** For <form onSubmit>. Unlike React's form actions, it keeps what was typed after an error. */
+export const onSubmit = (send: (form: FormData) => void) => (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  send(new FormData(event.currentTarget));
+};

@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../api.ts";
-import { Failure, Field, text } from "../components/form.tsx";
+import { Failure, Field, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 
 export function ForgotPassword() {
@@ -22,7 +22,7 @@ export function ForgotPassword() {
   return (
     <Page title="Ați uitat parola?" narrow>
       <p>Scrieți emailul contului și vă trimitem un link pentru o parolă nouă.</p>
-      <form action={(form) => ask.mutate(form)}>
+      <form onSubmit={onSubmit(ask.mutate)}>
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Failure error={ask.error} />
         <button className="button" type="submit" disabled={ask.isPending}>

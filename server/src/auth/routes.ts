@@ -5,7 +5,7 @@ import { inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation } from "../errors.ts";
 import { sensitive } from "../protection.ts";
 import { UserView } from "../schemas.ts";
-import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
+import { SESSION_COOKIE } from "./guards.ts";
 import { choosePasswordWithLink, sendPasswordLink } from "./password-links.ts";
 import { hashPassword, passwordMatches } from "./passwords.ts";
 import { createSession, deleteSession, SESSION_DAYS, type User } from "./sessions.ts";
@@ -150,9 +150,12 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
   app.get(
     "/api/auth/me",
     {
-      onRequest: allow(),
-      schema: { tags: ["Account"], summary: "Who is signed in", response: { 200: UserView } },
+      schema: {
+        tags: ["Account"],
+        summary: "Who is signed in, or null for a visitor",
+        response: { 200: Type.Union([UserView, Type.Null()]) },
+      },
     },
-    async (request) => signedIn(request),
+    async (request, reply) => reply.send(request.user),
   );
 }

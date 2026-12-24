@@ -76,12 +76,12 @@ test("signing out ends the session on the server too", async () => {
   const login = await post("login", { email: "ana@example.com", password: PASSWORD });
   const token = login.cookies[0]!.value;
   await post("logout", undefined, { cookie: `session=${token}` });
-  assert.equal((await me(token)).statusCode, 401);
+  assert.equal((await me(token)).json(), null);
 });
 
 test("a session ends after 14 days", async () => {
   const headers = await signInAs(clinic, await addUser(clinic, "Ana"));
   clinic.clock.now = new Date("2027-03-16T06:00:00Z");
   const response = await clinic.app.inject({ url: "/api/auth/me", headers });
-  assert.equal(response.statusCode, 401);
+  assert.equal(response.json(), null);
 });

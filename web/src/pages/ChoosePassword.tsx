@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.ts";
-import { Failure, Field } from "../components/form.tsx";
+import { Failure, Field, onSubmit } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { meQuery } from "../queries.ts";
 
@@ -32,7 +32,7 @@ export function ChoosePassword() {
   }
   return (
     <Page title="Alegeți parola" narrow>
-      <form action={(form) => choose.mutate(form)}>
+      <form onSubmit={onSubmit(choose.mutate)}>
         <Field
           label="Parola nouă"
           name="password"

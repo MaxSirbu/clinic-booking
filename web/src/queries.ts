@@ -9,7 +9,7 @@ import type {
   TimeOffView,
   UserView,
 } from "../../server/src/schemas.ts";
-import { ApiError, api } from "./api.ts";
+import { api } from "./api.ts";
 
 const clinicQuery = queryOptions({
   queryKey: ["clinic"],
@@ -20,14 +20,7 @@ const clinicQuery = queryOptions({
 /** The signed-in user, or null for a visitor. */
 export const meQuery = queryOptions({
   queryKey: ["me"],
-  queryFn: async () => {
-    try {
-      return await api<UserView>("GET", "/auth/me");
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return null;
-      throw error;
-    }
-  },
+  queryFn: () => api<UserView | null>("GET", "/auth/me"),
   staleTime: 60_000,
 });
 

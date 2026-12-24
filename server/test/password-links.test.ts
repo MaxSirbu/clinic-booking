@@ -39,7 +39,7 @@ test("a forgotten password can be replaced once, which ends the old sessions", a
   assert.equal((await login("ana@example.com")).statusCode, 200);
   assert.equal((await choose(token)).statusCode, 400);
   const me = await clinic.app.inject({ url: "/api/auth/me", headers: oldSession });
-  assert.equal(me.statusCode, 401);
+  assert.equal(me.json(), null);
 });
 
 test("the link stops working after an hour", async () => {
