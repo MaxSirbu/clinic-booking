@@ -22,6 +22,8 @@ export const clearDraft = () => sessionStorage.removeItem(KEY);
 
 export function useDraft() {
   const [draft, setDraft] = useState(readDraft);
-  useEffect(() => sessionStorage.setItem(KEY, JSON.stringify(draft)), [draft]);
+  useEffect(() => {
+    sessionStorage.setItem(KEY, JSON.stringify(draft));
+  }, [draft]);
   return [draft, setDraft] as const;
 }

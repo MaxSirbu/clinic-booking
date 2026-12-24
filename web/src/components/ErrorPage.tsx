@@ -1,11 +1,14 @@
 import { Component, type ReactNode } from "react";
+import { ApiError } from "../api.ts";
 
 /** Shown when a page cannot be drawn at all, for example when the server is down. */
 export class ErrorPage extends Component<{ children: ReactNode }, { message: string | null }> {
   override state = { message: null };
 
   static getDerivedStateFromError(error: unknown) {
-    return { message: error instanceof Error ? error.message : "A apărut o eroare." };
+    return {
+      message: error instanceof ApiError ? error.message : "A apărut o eroare neașteptată.",
+    };
   }
 
   override render() {

@@ -8,7 +8,11 @@ export function Page(props: { title: string; narrow?: boolean; children: ReactNo
   }, [props.title, clinic.name]);
 
   // A new page starts at its top, like any other website.
-  useEffect(() => window.scrollTo(0, 0), []);
+  // The braces matter: scrollTo returns a promise in new browsers, and React would take
+  // a returned value for the cleanup function.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <main className={props.narrow ? "page narrow" : "page"}>
