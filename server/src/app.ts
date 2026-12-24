@@ -1,6 +1,10 @@
 import cookie from "@fastify/cookie";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify from "fastify";
+import { adminPatientRoutes } from "./admin/patients.ts";
+import { adminServiceRoutes } from "./admin/services.ts";
+import { adminSpecialistRoutes } from "./admin/specialists.ts";
+import { adminTimeOffRoutes } from "./admin/time-off.ts";
 import { identifyUsers } from "./auth/guards.ts";
 import { authRoutes } from "./auth/routes.ts";
 import { catalogRoutes } from "./catalog/routes.ts";
@@ -42,6 +46,10 @@ export async function buildApp(ctx: Context): Promise<App> {
   authRoutes(app, ctx);
   catalogRoutes(app, ctx);
   schedulingRoutes(app, ctx);
+  adminServiceRoutes(app, ctx);
+  adminSpecialistRoutes(app, ctx);
+  adminTimeOffRoutes(app, ctx);
+  adminPatientRoutes(app, ctx);
 
   return app;
 }
