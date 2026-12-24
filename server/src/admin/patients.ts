@@ -1,14 +1,7 @@
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
-import { Id } from "../schemas.ts";
-
-const PatientView = Type.Object({
-  id: Id,
-  name: Type.String(),
-  email: Type.String(),
-  phone: Type.Union([Type.String(), Type.Null()]),
-});
+import { PatientView } from "../schemas.ts";
 
 export function adminPatientRoutes(app: App, { pool }: Context) {
   app.get(
@@ -24,7 +17,7 @@ export function adminPatientRoutes(app: App, { pool }: Context) {
     },
     async (request) => {
       // strpos looks for the exact text, so % and _ have no special meaning here.
-      const result = await pool.query<Static<typeof PatientView>>(
+      const result = await pool.query<PatientView>(
         `SELECT id, full_name AS name, email, phone FROM users
          WHERE role = 'patient'
            AND strpos(lower(concat_ws(' ', full_name, email, phone)), lower($1)) > 0

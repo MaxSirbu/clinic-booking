@@ -1,10 +1,10 @@
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
 import { sendPasswordLink } from "../auth/password-links.ts";
 import { type Db, inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation, notFound } from "../errors.ts";
-import { Id, IdParams, SpecialistView } from "../schemas.ts";
+import { AdminSpecialistView, Id, IdParams, Shift } from "../schemas.ts";
 
 const Profile = Type.Object({
   name: Type.String({ minLength: 2, maxLength: 100, pattern: "\\S" }),
@@ -14,22 +14,8 @@ const Profile = Type.Object({
   serviceIds: Type.Array(Id, { maxItems: 100, uniqueItems: true }),
 });
 
-const Time = Type.String({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });
-const Shift = Type.Object({
-  weekday: Type.Integer({ minimum: 1, maximum: 7, description: "1 = Monday" }),
-  start: Time,
-  end: Time,
-});
-type Shift = Static<typeof Shift>;
-
-const AdminSpecialistView = Type.Object({
-  ...SpecialistView.properties,
-  email: Type.String(),
-  workingHours: Type.Array(Shift),
-});
-
 async function listAll(db: Db) {
-  const result = await db.query<Static<typeof AdminSpecialistView>>(
+  const result = await db.query<AdminSpecialistView>(
     `SELECT s.id, u.full_name AS name, u.email, s.title, s.bio, s.active,
             ARRAY(SELECT service_id FROM specialist_services
                   WHERE specialist_id = s.id ORDER BY service_id) AS "serviceIds",

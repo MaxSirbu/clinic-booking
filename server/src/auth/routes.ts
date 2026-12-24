@@ -4,7 +4,7 @@ import type { App, Context } from "../app.ts";
 import { inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation } from "../errors.ts";
 import { sensitive } from "../protection.ts";
-import { Id } from "../schemas.ts";
+import { UserView } from "../schemas.ts";
 import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
 import { choosePasswordWithLink, sendPasswordLink } from "./password-links.ts";
 import { hashPassword, passwordMatches } from "./passwords.ts";
@@ -12,13 +12,6 @@ import { createSession, deleteSession, SESSION_DAYS, type User } from "./session
 
 const Email = Type.String({ format: "email", maxLength: 254 });
 const Password = Type.String({ minLength: 10, maxLength: 200 });
-
-const UserView = Type.Object({
-  id: Id,
-  email: Type.String(),
-  fullName: Type.String(),
-  role: Type.Union([Type.Literal("patient"), Type.Literal("specialist"), Type.Literal("admin")]),
-});
 
 export function authRoutes(app: App, { config, pool, now }: Context) {
   const cookie = {

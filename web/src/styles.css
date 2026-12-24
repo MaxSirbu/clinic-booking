@@ -1,0 +1,266 @@
+/*
+  The design starts from the paper appointment card a clinic hands out.
+  Printed text is dark or grey; whatever the patient "fills in" is ballpoint blue.
+  The typeface was drawn for people with low vision, and the base size is 18px.
+*/
+:root {
+  --ink: #1c2430;
+  --muted: #566173;
+  --line: #cfd7e0;
+  --field: #8592a3;
+  --mist: #f1f4f7;
+  --card: #d8ecdf;
+  --card-line: #9fc4ae;
+  --pen: #2536a6;
+  --pen-dark: #1a2778;
+  --pen-pale: #e6e9f8;
+  --alert: #a5231c;
+  --alert-pale: #fbe9e7;
+  --wait-pale: #fdf1cf;
+
+  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
+  font-size: 112.5%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: white;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: 2.1rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+p {
+  margin: 0 0 1rem;
+  max-width: 65ch;
+}
+a {
+  color: var(--pen);
+  text-underline-offset: 0.15em;
+}
+:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+.muted,
+.hint {
+  color: var(--muted);
+}
+.hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.89rem;
+}
+.loading {
+  padding: 3rem;
+  color: var(--muted);
+}
+
+/* Top bar */
+.skip {
+  position: absolute;
+  left: -999rem;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 2;
+  background: white;
+  padding: 0.5rem;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 2rem;
+  padding: 0.75rem clamp(1rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 750;
+  color: var(--ink);
+  text-decoration: none;
+}
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.top nav a,
+.account a {
+  padding: 0.5rem 0;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.top a:hover {
+  color: var(--pen);
+}
+.top nav a.active,
+.account a.active {
+  color: var(--pen);
+  border-color: var(--pen);
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-left: auto;
+}
+
+/* Pages */
+.page {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2.5rem clamp(1rem, 4vw, 3rem) 5rem;
+}
+.page.narrow {
+  max-width: 34rem;
+}
+
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
+  font-weight: 650;
+  color: white;
+  text-align: center;
+  text-decoration: none;
+  background: var(--pen);
+  border: 2px solid var(--pen);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--pen-dark);
+  border-color: var(--pen-dark);
+}
+.button.quiet {
+  color: var(--pen);
+  background: white;
+}
+.button.quiet:hover {
+  background: var(--pen-pale);
+}
+.button.danger {
+  color: var(--alert);
+  background: white;
+  border-color: var(--alert);
+}
+.button.danger:hover {
+  background: var(--alert-pale);
+}
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.link {
+  padding: 0.5rem 0;
+  font: inherit;
+  color: var(--pen);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+/* Forms */
+form {
+  margin-bottom: 1.5rem;
+}
+.field {
+  margin-bottom: 1.25rem;
+}
+.field label,
+.field legend {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: 650;
+}
+input:not([type="radio"], [type="checkbox"]),
+textarea {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--pen);
+  background: white;
+  border: 1px solid var(--field);
+  border-radius: 0.4rem;
+}
+textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--pen);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+}
+.failure {
+  padding: 0.75rem 1rem;
+  color: var(--alert);
+  background: var(--alert-pale);
+  border-radius: 0.4rem;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    font-size: 106.25%;
+  }
+  h1 {
+    font-size: 1.75rem;
+  }
+  .page {
+    padding-top: 1.75rem;
+  }
+  .top nav {
+    order: 3;
+    width: 100%;
+  }
+}

@@ -1,0 +1,16 @@
+import { type ReactNode, useEffect } from "react";
+import { useClinic } from "../queries.ts";
+
+export function Page(props: { title: string; narrow?: boolean; children: ReactNode }) {
+  const clinic = useClinic();
+  useEffect(() => {
+    document.title = `${props.title} | ${clinic.name}`;
+  }, [props.title, clinic.name]);
+
+  return (
+    <main className={props.narrow ? "page narrow" : "page"}>
+      <h1>{props.title}</h1>
+      {props.children}
+    </main>
+  );
+}

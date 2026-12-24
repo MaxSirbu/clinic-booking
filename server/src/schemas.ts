@@ -1,4 +1,4 @@
-import { Type } from "typebox";
+import { type Static, Type } from "typebox";
 
 // The largest value of a PostgreSQL integer. Bigger ids would make the query fail.
 export const Id = Type.Integer({ minimum: 1, maximum: 2_147_483_647 });
@@ -55,3 +55,70 @@ export const AppointmentView = Type.Object({
   patientEmail: Type.String(),
   patientPhone: Type.Union([Type.String(), Type.Null()]),
 });
+
+export const UserView = Type.Object({
+  id: Id,
+  email: Type.String(),
+  fullName: Type.String(),
+  role: Type.Union([Type.Literal("patient"), Type.Literal("specialist"), Type.Literal("admin")]),
+});
+
+const Time = Type.String({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });
+export const Shift = Type.Object({
+  weekday: Type.Integer({ minimum: 1, maximum: 7, description: "1 = Monday" }),
+  start: Time,
+  end: Time,
+});
+
+export const AdminSpecialistView = Type.Object({
+  ...SpecialistView.properties,
+  email: Type.String(),
+  workingHours: Type.Array(Shift),
+});
+
+export const TimeOffView = Type.Object({
+  id: Id,
+  from: LocalDate,
+  to: LocalDate,
+  reason: Type.String(),
+});
+
+export const PatientView = Type.Object({
+  id: Id,
+  name: Type.String(),
+  email: Type.String(),
+  phone: Type.Union([Type.String(), Type.Null()]),
+});
+
+// The text is left out on purpose: it can contain a private link.
+export const EmailView = Type.Object({
+  id: Id,
+  kind: Type.String(),
+  to: Type.String(),
+  subject: Type.String(),
+  status: Type.Union([Type.Literal("pending"), Type.Literal("sent"), Type.Literal("failed")]),
+  attempts: Type.Integer(),
+  lastError: Type.Union([Type.String(), Type.Null()]),
+  createdAt: Instant,
+});
+
+export const ClinicView = Type.Object({
+  name: Type.String(),
+  timeZone: Type.String(),
+  currency: Type.String(),
+  depositsOnline: Type.Boolean(),
+  freeCancellationHours: Type.Integer(),
+});
+
+// The same shapes as TypeScript types. The website imports these, so when an answer of the
+// API changes, the pages that use it stop compiling.
+export type ServiceView = Static<typeof ServiceView>;
+export type SpecialistView = Static<typeof SpecialistView>;
+export type AppointmentView = Static<typeof AppointmentView>;
+export type UserView = Static<typeof UserView>;
+export type Shift = Static<typeof Shift>;
+export type AdminSpecialistView = Static<typeof AdminSpecialistView>;
+export type TimeOffView = Static<typeof TimeOffView>;
+export type PatientView = Static<typeof PatientView>;
+export type EmailView = Static<typeof EmailView>;
+export type ClinicView = Static<typeof ClinicView>;

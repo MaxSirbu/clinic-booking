@@ -1,16 +1,9 @@
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
 import { inTransaction } from "../db/pool.ts";
 import { AppError, notFound } from "../errors.ts";
-import { Id, IdParams, LocalDate } from "../schemas.ts";
-
-const TimeOffView = Type.Object({
-  id: Id,
-  from: LocalDate,
-  to: LocalDate,
-  reason: Type.String(),
-});
+import { Id, IdParams, LocalDate, TimeOffView } from "../schemas.ts";
 
 export function adminTimeOffRoutes(app: App, { config, pool, now }: Context) {
   const onRequest = allow("admin");
@@ -29,7 +22,7 @@ export function adminTimeOffRoutes(app: App, { config, pool, now }: Context) {
     },
     async (request) => {
       // Stored as moments; the end is midnight after the last day, so step back to that day.
-      const result = await pool.query<Static<typeof TimeOffView>>(
+      const result = await pool.query<TimeOffView>(
         `SELECT id, reason,
                 (starts_at AT TIME ZONE $2)::date::text AS "from",
                 ((ends_at AT TIME ZONE $2)::date - 1)::text AS "to"

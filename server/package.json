@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node scripts/dev.ts",
     "start": "node src/main.ts",
     "seed": "node src/seed.ts",
     "db": "node scripts/db.ts",

@@ -1,20 +1,8 @@
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
 import { AppError } from "../errors.ts";
-import { Id, IdParams, Instant } from "../schemas.ts";
-
-// The text is left out on purpose: it can contain a private link.
-const EmailView = Type.Object({
-  id: Id,
-  kind: Type.String(),
-  to: Type.String(),
-  subject: Type.String(),
-  status: Type.Union([Type.Literal("pending"), Type.Literal("sent"), Type.Literal("failed")]),
-  attempts: Type.Integer(),
-  lastError: Type.Union([Type.String(), Type.Null()]),
-  createdAt: Instant,
-});
+import { EmailView, IdParams } from "../schemas.ts";
 
 export function emailRoutes(app: App, { pool, now, mailer }: Context) {
   const onRequest = allow("admin");
@@ -36,7 +24,7 @@ export function emailRoutes(app: App, { pool, now, mailer }: Context) {
       },
     },
     async () => {
-      const result = await pool.query<Static<typeof EmailView>>(
+      const result = await pool.query<EmailView>(
         `SELECT id, kind, to_address AS "to", subject, status, attempts,
                 last_error AS "lastError", created_at AS "createdAt"
          FROM emails ORDER BY id DESC LIMIT 100`,

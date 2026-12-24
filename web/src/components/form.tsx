@@ -1,0 +1,42 @@
+import { type InputHTMLAttributes, type ReactNode, useId } from "react";
+
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string };
+
+export function Field({ label, hint, ...input }: FieldProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+      {hint && (
+        <p className="hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Failure({ error }: { error: Error | null }) {
+  if (!error) return null;
+  return (
+    <p className="failure" role="alert">
+      {error.message}
+    </p>
+  );
+}
+
+/** What to show for a list that is still loading, failed, or has nothing in it. */
+export function ListState(props: {
+  query: { isPending: boolean; error: Error | null };
+  empty?: boolean;
+  children: ReactNode;
+}) {
+  if (props.query.error) return <Failure error={props.query.error} />;
+  if (props.query.isPending) return <p className="muted">Se încarcă…</p>;
+  if (props.empty) return <p className="muted">{props.children}</p>;
+  return null;
+}
+
+/** Reads a text field of a submitted form. */
+export const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
