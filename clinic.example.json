@@ -1,0 +1,26 @@
+{
+  "reception": { "name": "Recepție", "email": "receptie@clinic.example" },
+  "services": [
+    {
+      "name": "Consultație",
+      "description": "Discuție, evaluare și un plan de tratament.",
+      "durationMinutes": 30,
+      "price": 300,
+      "deposit": 0
+    }
+  ],
+  "specialists": [
+    {
+      "name": "Elena Ciobanu",
+      "email": "elena@clinic.example",
+      "title": "Medic de reabilitare",
+      "bio": "Face evaluarea și urmărește recuperarea.",
+      "address": "str. Exemplului 12",
+      "services": ["Consultație"],
+      "workingHours": [
+        { "weekday": 1, "start": "09:00", "end": "13:00" },
+        { "weekday": 1, "start": "14:00", "end": "18:00" }
+      ]
+    }
+  ]
+}

@@ -96,6 +96,17 @@ npm run lint
 npm run typecheck
 ```
 
+## Use it for a real clinic
+
+Describe the clinic in a file like [clinic.example.json](clinic.example.json) and run this on an empty database:
+
+```sh
+npm run setup clinic.json
+```
+
+It prints the link where the reception chooses its password. The clinic's own website can link straight to a
+service: `/?serviciu=Consultație`.
+
 ## Put it online
 
 `render.yaml` describes the demo for [Render](https://render.com): choose New > Blueprint and pick the repository.
