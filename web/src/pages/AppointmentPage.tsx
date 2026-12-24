@@ -52,6 +52,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
   const lines = [
     { label: "Serviciu", value: a.serviceName },
     { label: "Specialist", value: a.specialistName },
+    ...(a.address ? [{ label: "Adresa", value: a.address }] : []),
     { label: "Preț", value: format.money(a.priceCents) },
   ];
   if (!isPatient) {

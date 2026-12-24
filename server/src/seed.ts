@@ -115,8 +115,8 @@ async function seed() {
     const userId = await addUser(person.email, person.name, "specialist");
     const specialistId = await insert(
       pool,
-      "INSERT INTO specialists (user_id, title, bio) VALUES ($1, $2, $3)",
-      [userId, person.title, person.bio],
+      "INSERT INTO specialists (user_id, title, bio, address) VALUES ($1, $2, $3, $4)",
+      [userId, person.title, person.bio, "str. Exemplului 12"],
     );
     const offered = person.services.map((index) => serviceIds[index]!);
     await pool.query("INSERT INTO specialist_services SELECT $1, unnest($2::int[])", [

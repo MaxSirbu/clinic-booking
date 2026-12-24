@@ -8,11 +8,13 @@ import { createToken, hashToken } from "./tokens.ts";
 
 const HOUR = 60 * 60_000;
 
-/** Emails a link for choosing a password. It works once, and only for a limited time. */
-export async function sendPasswordLink(
+type Reason = "forgotten" | "invited";
+
+/** A link for choosing a password. It works once, and only for a limited time. */
+export async function createPasswordLink(
   db: Db,
-  user: { id: number; email: string; fullName: string },
-  reason: "forgotten" | "invited",
+  userId: number,
+  reason: Reason,
   config: Config,
   now: Date,
 ) {
@@ -20,10 +22,20 @@ export async function sendPasswordLink(
   const hours = reason === "invited" ? 7 * 24 : 1;
   await db.query(
     "INSERT INTO password_links (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
-    [hash, user.id, new Date(now.getTime() + hours * HOUR)],
+    [hash, userId, new Date(now.getTime() + hours * HOUR)],
   );
   // After "#", so the browser never sends the token in the address of a request.
-  const link = `${config.appUrl}/parola-noua#${token}`;
+  return `${config.appUrl}/parola-noua#${token}`;
+}
+
+export async function sendPasswordLink(
+  db: Db,
+  user: { id: number; email: string; fullName: string },
+  reason: Reason,
+  config: Config,
+  now: Date,
+) {
+  const link = await createPasswordLink(db, user.id, reason, config, now);
   await queueEmail(
     db,
     { kind: "choose_password", to: user.email, ...choosePassword(config, user, link, reason) },

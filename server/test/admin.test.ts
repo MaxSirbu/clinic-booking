@@ -102,6 +102,7 @@ test("adds a specialist with a schedule, who can then be booked", async () => {
     email: "elena@clinic.test",
     title: "Medic",
     bio: "",
+    address: "str. Exemplului 1",
     active: true,
     serviceIds: [massage],
   });

@@ -98,6 +98,13 @@ export function ProfileFields({ person }: { person?: AdminSpecialistView }) {
         required
       />
       <Field label="Despre" name="bio" defaultValue={person?.bio} maxLength={1000} />
+      <Field
+        label="Adresa"
+        name="address"
+        defaultValue={person?.address}
+        maxLength={200}
+        hint="Pacienții o văd la programare și în emailuri."
+      />
       <fieldset className="field">
         <legend>Ce servicii oferă</legend>
         {services.data?.map((service) => (
@@ -124,6 +131,7 @@ export const readProfile = (form: FormData) => ({
   name: text(form, "name"),
   title: text(form, "title"),
   bio: text(form, "bio"),
+  address: text(form, "address"),
   active: form.has("active"),
   serviceIds: form.getAll("serviceIds").map(Number),
 });

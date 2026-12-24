@@ -1,4 +1,4 @@
-import { Type } from "typebox";
+import { type Static, Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
 import { sendPasswordLink } from "../auth/password-links.ts";
@@ -6,17 +6,18 @@ import { type Db, inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation, notFound } from "../errors.ts";
 import { AdminSpecialistView, Id, IdParams, Shift } from "../schemas.ts";
 
-const Profile = Type.Object({
+export const SpecialistProfile = Type.Object({
   name: Type.String({ minLength: 2, maxLength: 100, pattern: "\\S" }),
   title: Type.String({ minLength: 2, maxLength: 100, pattern: "\\S" }),
   bio: Type.String({ maxLength: 1000 }),
+  address: Type.String({ maxLength: 200, description: "Where patients come. Can be empty." }),
   active: Type.Boolean(),
   serviceIds: Type.Array(Id, { maxItems: 100, uniqueItems: true }),
 });
 
 async function listAll(db: Db) {
   const result = await db.query<AdminSpecialistView>(
-    `SELECT s.id, u.full_name AS name, u.email, s.title, s.bio, s.active,
+    `SELECT s.id, u.full_name AS name, u.email, s.title, s.bio, s.address, s.active,
             ARRAY(SELECT service_id FROM specialist_services
                   WHERE specialist_id = s.id ORDER BY service_id) AS "serviceIds",
             COALESCE(
@@ -41,6 +42,24 @@ async function setServices(db: Db, specialistId: number, serviceIds: number[]) {
   );
 }
 
+type NewSpecialist = Static<typeof SpecialistProfile> & { email: string };
+
+export async function insertSpecialist(db: Db, person: NewSpecialist) {
+  const user = await db.query<{ id: number }>(
+    "INSERT INTO users (email, full_name, role) VALUES ($1, $2, 'specialist') RETURNING id",
+    [person.email.trim(), person.name.trim()],
+  );
+  const userId = user.rows[0]!.id;
+  const specialist = await db.query<{ id: number }>(
+    `INSERT INTO specialists (user_id, title, bio, address, active)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [userId, person.title.trim(), person.bio.trim(), person.address.trim(), person.active],
+  );
+  const id = specialist.rows[0]!.id;
+  await setServices(db, id, person.serviceIds);
+  return { id, userId };
+}
+
 /** "HH:MM" strings sort in time order, so they can be compared as they are. */
 function checkShifts(shifts: Shift[]) {
   const sorted = shifts.toSorted((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start));
@@ -53,6 +72,21 @@ function checkShifts(shifts: Shift[]) {
       throw new AppError(400, "bad_hours", "Două intervale din aceeași zi se suprapun.");
     }
   });
+}
+
+export async function saveWorkingHours(db: Db, specialistId: number, shifts: Shift[]) {
+  checkShifts(shifts);
+  await db.query("DELETE FROM working_hours WHERE specialist_id = $1", [specialistId]);
+  await db.query(
+    `INSERT INTO working_hours (specialist_id, weekday, start_time, end_time)
+     SELECT $1, * FROM unnest($2::smallint[], $3::time[], $4::time[])`,
+    [
+      specialistId,
+      shifts.map((s) => s.weekday),
+      shifts.map((s) => s.start),
+      shifts.map((s) => s.end),
+    ],
+  );
 }
 
 export function adminSpecialistRoutes(app: App, { config, pool, now }: Context) {
@@ -80,28 +114,19 @@ export function adminSpecialistRoutes(app: App, { config, pool, now }: Context) 
         tags,
         summary: "Add a specialist and invite them by email to choose a password",
         body: Type.Object({
-          ...Profile.properties,
+          ...SpecialistProfile.properties,
           email: Type.String({ format: "email", maxLength: 254 }),
         }),
         response: { 201: Type.Object({ id: Id }) },
       },
     },
     async (request, reply) => {
-      const { name, email, title, bio, active, serviceIds } = request.body;
+      const { name, email } = request.body;
       const id = await inTransaction(pool, async (db) => {
-        const user = await db.query<{ id: number }>(
-          "INSERT INTO users (email, full_name, role) VALUES ($1, $2, 'specialist') RETURNING id",
-          [email.trim(), name.trim()],
-        );
-        const specialist = await db.query<{ id: number }>(
-          `INSERT INTO specialists (user_id, title, bio, active)
-           VALUES ($1, $2, $3, $4) RETURNING id`,
-          [user.rows[0]!.id, title.trim(), bio.trim(), active],
-        );
-        await setServices(db, specialist.rows[0]!.id, serviceIds);
-        const account = { id: user.rows[0]!.id, email: email.trim(), fullName: name.trim() };
+        const added = await insertSpecialist(db, request.body);
+        const account = { id: added.userId, email: email.trim(), fullName: name.trim() };
         await sendPasswordLink(db, account, "invited", config, now());
-        return specialist.rows[0]!.id;
+        return added.id;
       }).catch((error) => {
         if (isUniqueViolation(error, "users_email_unique")) {
           throw new AppError(409, "email_taken", "Există deja un cont cu acest email.");
@@ -120,18 +145,18 @@ export function adminSpecialistRoutes(app: App, { config, pool, now }: Context) 
         tags,
         summary: "Change a specialist's profile and services",
         params: IdParams,
-        body: Profile,
+        body: SpecialistProfile,
         response: { 200: Type.Object({ id: Id }) },
       },
     },
     async (request) => {
       const { id } = request.params;
-      const { name, title, bio, active, serviceIds } = request.body;
+      const { name, title, bio, address, active, serviceIds } = request.body;
       await inTransaction(pool, async (db) => {
         const updated = await db.query<{ userId: number }>(
-          `UPDATE specialists SET title = $2, bio = $3, active = $4
+          `UPDATE specialists SET title = $2, bio = $3, address = $4, active = $5
            WHERE id = $1 RETURNING user_id AS "userId"`,
-          [id, title.trim(), bio.trim(), active],
+          [id, title.trim(), bio.trim(), address.trim(), active],
         );
         if (!updated.rows[0]) throw notFound("Specialistul nu există.");
         await db.query("UPDATE users SET full_name = $2 WHERE id = $1", [
@@ -158,24 +183,12 @@ export function adminSpecialistRoutes(app: App, { config, pool, now }: Context) 
       },
     },
     async (request, reply) => {
-      const shifts = request.body;
-      checkShifts(shifts);
       await inTransaction(pool, async (db) => {
         const found = await db.query("SELECT 1 FROM specialists WHERE id = $1 FOR NO KEY UPDATE", [
           request.params.id,
         ]);
         if (found.rowCount === 0) throw notFound("Specialistul nu există.");
-        await db.query("DELETE FROM working_hours WHERE specialist_id = $1", [request.params.id]);
-        await db.query(
-          `INSERT INTO working_hours (specialist_id, weekday, start_time, end_time)
-           SELECT $1, * FROM unnest($2::smallint[], $3::time[], $4::time[])`,
-          [
-            request.params.id,
-            shifts.map((s) => s.weekday),
-            shifts.map((s) => s.start),
-            shifts.map((s) => s.end),
-          ],
-        );
+        await saveWorkingHours(db, request.params.id, request.body);
       });
       return reply.code(204).send(null);
     },

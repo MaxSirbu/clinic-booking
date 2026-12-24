@@ -8,7 +8,7 @@ import { Failure, ListState } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { PatientPicker } from "../components/PatientPicker.tsx";
 import { WeekPicker } from "../components/WeekPicker.tsx";
-import { type Draft, useDraft } from "../draft.ts";
+import { type Draft, EMPTY, useDraft } from "../draft.ts";
 import { minutes, useFormat } from "../format.ts";
 import { useClinic, useMe, useServices, useSpecialists } from "../queries.ts";
 import type { WayBack } from "./SignIn.tsx";
@@ -28,11 +28,17 @@ export function Booking() {
   const offered = services.data?.filter((service) =>
     specialists.data?.some((person) => person.serviceIds.includes(service.id)),
   );
-  const service = offered?.find((s) => s.id === draft.serviceId);
+  const service = offered?.find((s) =>
+    draft.serviceName ? s.name === draft.serviceName : s.id === draft.serviceId,
+  );
   const candidates = specialists.data?.filter(
     (person) => service && person.serviceIds.includes(service.id),
   );
-  const specialist = candidates?.find((person) => person.id === draft.specialistId);
+  // With a single specialist there is nothing to choose.
+  const specialist =
+    candidates?.length === 1
+      ? candidates[0]
+      : candidates?.find((person) => person.id === draft.specialistId);
   const startsAt = service && specialist ? draft.startsAt : null;
 
   const byReception = me?.role === "admin";
@@ -44,13 +50,13 @@ export function Booking() {
   const confirm = useMutation({
     mutationFn: () =>
       api<AppointmentView>("POST", "/appointments", {
-        serviceId: draft.serviceId,
-        specialistId: draft.specialistId,
-        startsAt: draft.startsAt,
+        serviceId: service?.id,
+        specialistId: specialist?.id,
+        startsAt,
         patientId: byReception ? patient?.id : undefined,
       }),
     onSuccess: async (appointment) => {
-      setDraft({ serviceId: null, specialistId: null, startsAt: null });
+      setDraft(EMPTY);
       queryClient.invalidateQueries({ queryKey: ["appointments"] });
       if (appointment.status === "awaiting_payment") {
         try {
@@ -71,12 +77,13 @@ export function Booking() {
     },
   });
 
-  if (me?.role === "specialist") return <Navigate to="/agenda" replace />;
-
   const choose = (change: Partial<Draft>) => {
     confirm.reset();
     setDraft({ ...draft, startsAt: null, ...change });
   };
+
+  if (me?.role === "specialist") return <Navigate to="/agenda" replace />;
+
   const endsAt =
     startsAt &&
     service &&
@@ -101,12 +108,7 @@ export function Booking() {
                     type="radio"
                     name="service"
                     checked={s.id === service?.id}
-                    onChange={() => {
-                      const able = specialists.data?.filter((p) => p.serviceIds.includes(s.id));
-                      // With a single specialist there is nothing to choose.
-                      const only = able?.length === 1 ? able[0]!.id : draft.specialistId;
-                      choose({ serviceId: s.id, specialistId: only });
-                    }}
+                    onChange={() => choose({ serviceId: s.id, serviceName: null })}
                   />
                   <strong>{s.name}</strong>
                   <span>{s.description}</span>
@@ -134,6 +136,7 @@ export function Booking() {
                     <span>
                       {person.title}. {person.bio}
                     </span>
+                    {person.address && <span>{person.address}</span>}
                   </label>
                 ))}
               </div>
@@ -161,6 +164,7 @@ export function Booking() {
             lines={[
               { label: "Serviciu", value: service?.name ?? null },
               { label: "Specialist", value: specialist?.name ?? null },
+              ...(specialist?.address ? [{ label: "Adresa", value: specialist.address }] : []),
               { label: "Preț", value: service ? format.money(service.priceCents) : null },
             ]}
           >

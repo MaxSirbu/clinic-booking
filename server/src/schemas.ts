@@ -21,6 +21,7 @@ export const SpecialistView = Type.Object({
   name: Type.String(),
   title: Type.String(),
   bio: Type.String(),
+  address: Type.String(),
   active: Type.Boolean(),
   serviceIds: Type.Array(Id),
 });
@@ -50,6 +51,7 @@ export const AppointmentView = Type.Object({
   serviceName: Type.String(),
   specialistId: Id,
   specialistName: Type.String(),
+  address: Type.String(),
   patientId: Id,
   patientName: Type.String(),
   patientEmail: Type.String(),

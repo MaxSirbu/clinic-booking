@@ -30,9 +30,12 @@ function message(config: Config, appointment: Appointment, subject: string, line
   } satisfies Email;
 }
 
+const where = (a: Appointment) => (a.address ? [`Adresa: ${a.address}`] : []);
+
 export const bookingConfirmed = (config: Config, a: Appointment) =>
   message(config, a, "Programare confirmată", [
     `Vă așteptăm ${when(config, a.startsAt)}, la ${a.specialistName}.`,
+    ...where(a),
     "Dacă nu mai puteți ajunge, anulați din contul dumneavoastră.",
   ]);
 
@@ -57,6 +60,7 @@ export const bookingCancelled = (config: Config, a: Appointment, byPatient: bool
 export const reminder = (config: Config, a: Appointment) =>
   message(config, a, "Vă așteptăm în curând", [
     `Vă reamintim de programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`,
+    ...where(a),
   ]);
 
 export function choosePassword(

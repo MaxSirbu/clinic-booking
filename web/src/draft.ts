@@ -3,14 +3,23 @@ import { useEffect, useState } from "react";
 /** What the patient has chosen so far. It survives signing in, but not closing the tab. */
 export type Draft = {
   serviceId: number | null;
+  /** From a link such as /?serviciu=Masaj. The clinic's own website does not know our ids. */
+  serviceName: string | null;
   specialistId: number | null;
   startsAt: string | null;
 };
 
 const KEY = "booking-draft";
-const EMPTY: Draft = { serviceId: null, specialistId: null, startsAt: null };
+export const EMPTY: Draft = {
+  serviceId: null,
+  serviceName: null,
+  specialistId: null,
+  startsAt: null,
+};
 
 function readDraft(): Draft {
+  const serviceName = new URLSearchParams(window.location.search).get("serviciu");
+  if (serviceName) return { ...EMPTY, serviceName };
   try {
     return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(KEY) ?? "{}") };
   } catch {

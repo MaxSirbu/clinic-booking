@@ -72,6 +72,7 @@ test("a new specialist chooses a password from the invitation and sees their age
     email: "elena@clinic.test",
     title: "Medic",
     bio: "",
+    address: "str. Exemplului 1",
     active: true,
     serviceIds: [],
   });

@@ -16,6 +16,7 @@ export type Specialist = {
   name: string;
   title: string;
   bio: string;
+  address: string;
   active: boolean;
   serviceIds: number[];
 };
@@ -37,7 +38,7 @@ export async function listServices(db: Db, options: { includeInactive: boolean }
 
 export async function listSpecialists(db: Db, options: { includeInactive: boolean }) {
   const result = await db.query<Specialist>(
-    `SELECT s.id, u.full_name AS name, s.title, s.bio, s.active,
+    `SELECT s.id, u.full_name AS name, s.title, s.bio, s.address, s.active,
             ARRAY(SELECT service_id FROM specialist_services
                   WHERE specialist_id = s.id ORDER BY service_id) AS "serviceIds"
      FROM specialists s

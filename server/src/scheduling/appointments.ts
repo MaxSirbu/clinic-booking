@@ -22,6 +22,8 @@ export type Appointment = {
   serviceName: string;
   specialistId: number;
   specialistName: string;
+  /** Where the patient comes. Empty when the clinic did not write it. */
+  address: string;
   /** The account of the specialist. Used for access checks, never sent to the browser. */
   specialistUserId: number;
   patientId: number;
@@ -42,6 +44,7 @@ const SELECT_APPOINTMENTS = `
          sp.id           AS "specialistId",
          sp.user_id      AS "specialistUserId",
          su.full_name    AS "specialistName",
+         sp.address,
          p.id            AS "patientId",
          p.full_name     AS "patientName",
          p.email         AS "patientEmail",
