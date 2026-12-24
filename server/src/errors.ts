@@ -1,4 +1,5 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
+import pg from "pg";
 
 /** An error the client is allowed to see. Everything else becomes a plain 500. */
 export class AppError extends Error {
@@ -13,6 +14,13 @@ export class AppError extends Error {
 }
 
 export const notFound = (message: string) => new AppError(404, "not_found", message);
+
+/** True when an INSERT or UPDATE failed because the value already exists. */
+export function isUniqueViolation(error: unknown, constraint: string) {
+  return (
+    error instanceof pg.DatabaseError && error.code === "23505" && error.constraint === constraint
+  );
+}
 
 export function handleError(
   error: FastifyError | AppError,

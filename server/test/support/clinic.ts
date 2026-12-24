@@ -1,4 +1,5 @@
 import { buildApp, type Context } from "../../src/app.ts";
+import { createSession } from "../../src/auth/sessions.ts";
 import { loadConfig } from "../../src/config.ts";
 import { createTestDatabase } from "./database.ts";
 
@@ -82,4 +83,18 @@ export async function addSpecialist(
     [id],
   );
   return id;
+}
+
+/** Signs in without the login form. Returns the headers to send with a request. */
+export async function signInAs(clinic: Clinic, userId: number) {
+  const token = await createSession(clinic.pool, userId, clinic.clock.now);
+  return { cookie: `session=${token}` };
+}
+
+export function addUser(clinic: Clinic, name: string, role: "patient" | "admin" = "patient") {
+  return insertId(clinic, "INSERT INTO users (email, full_name, role) VALUES ($1, $2, $3)", [
+    `${name.toLowerCase()}@example.com`,
+    name,
+    role,
+  ]);
 }

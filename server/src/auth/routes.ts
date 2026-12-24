@@ -1,0 +1,118 @@
+import type { FastifyReply } from "fastify";
+import { Type } from "typebox";
+import type { App, Context } from "../app.ts";
+import { inTransaction } from "../db/pool.ts";
+import { AppError, isUniqueViolation } from "../errors.ts";
+import { Id } from "../schemas.ts";
+import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
+import { hashPassword, passwordMatches } from "./passwords.ts";
+import { createSession, deleteSession, SESSION_DAYS, type User } from "./sessions.ts";
+
+const Email = Type.String({ format: "email", maxLength: 254 });
+export const Password = Type.String({ minLength: 10, maxLength: 200 });
+
+const UserView = Type.Object({
+  id: Id,
+  email: Type.String(),
+  fullName: Type.String(),
+  role: Type.Union([Type.Literal("patient"), Type.Literal("specialist"), Type.Literal("admin")]),
+});
+
+export function authRoutes(app: App, { config, pool, now }: Context) {
+  const cookie = {
+    path: "/",
+    httpOnly: true, // JavaScript in the page cannot read it.
+    sameSite: "lax", // Other sites cannot send it with their forms.
+    secure: config.production,
+  } as const;
+
+  const remember = (reply: FastifyReply, token: string) =>
+    reply.setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_DAYS * 24 * 60 * 60 });
+
+  app.post(
+    "/api/auth/register",
+    {
+      schema: {
+        tags: ["Account"],
+        summary: "Create a patient account and sign in",
+        body: Type.Object({
+          email: Email,
+          password: Password,
+          fullName: Type.String({ minLength: 2, maxLength: 100, pattern: "\\S" }),
+          phone: Type.Optional(Type.String({ pattern: "^\\+?[0-9 ]{6,20}$" })),
+        }),
+        response: { 201: UserView },
+      },
+    },
+    async (request, reply) => {
+      const { email, password, fullName, phone } = request.body;
+      const passwordHash = await hashPassword(password);
+
+      const { user, token } = await inTransaction(pool, async (db) => {
+        // The role is never taken from the request: everyone who registers is a patient.
+        const created = await db.query<User>(
+          `INSERT INTO users (email, password_hash, full_name, phone)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, email, full_name AS "fullName", role`,
+          [email.trim(), passwordHash, fullName.trim(), phone ?? null],
+        );
+        const user = created.rows[0]!;
+        return { user, token: await createSession(db, user.id, now()) };
+      }).catch((error) => {
+        if (isUniqueViolation(error, "users_email_unique")) {
+          throw new AppError(409, "email_taken", "Există deja un cont cu acest email.");
+        }
+        throw error;
+      });
+
+      remember(reply, token);
+      return reply.code(201).send(user);
+    },
+  );
+
+  app.post(
+    "/api/auth/login",
+    {
+      schema: {
+        tags: ["Account"],
+        summary: "Sign in",
+        body: Type.Object({ email: Email, password: Type.String({ maxLength: 200 }) }),
+        response: { 200: UserView },
+      },
+    },
+    async (request, reply) => {
+      const found = await pool.query<User & { passwordHash: string | null }>(
+        `SELECT id, email, full_name AS "fullName", role, password_hash AS "passwordHash"
+         FROM users WHERE lower(email) = lower($1)`,
+        [request.body.email.trim()],
+      );
+      const user = found.rows[0];
+      const matches = await passwordMatches(user?.passwordHash, request.body.password);
+      if (!user || !matches) {
+        throw new AppError(401, "wrong_credentials", "Emailul sau parola nu sunt corecte.");
+      }
+      remember(reply, await createSession(pool, user.id, now()));
+      return user;
+    },
+  );
+
+  app.post(
+    "/api/auth/logout",
+    { schema: { tags: ["Account"], summary: "Sign out", response: { 204: Type.Null() } } },
+    async (request, reply) => {
+      const token = request.cookies[SESSION_COOKIE];
+      if (token) await deleteSession(pool, token);
+      reply.clearCookie(SESSION_COOKIE, cookie);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    "/api/auth/me",
+    {
+      onRequest: allow(),
+      schema: { tags: ["Account"], summary: "Who is signed in", response: { 200: UserView } },
+    },
+    async (request) => signedIn(request),
+  );
+}
