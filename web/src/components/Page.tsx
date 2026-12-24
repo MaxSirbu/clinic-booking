@@ -7,6 +7,9 @@ export function Page(props: { title: string; narrow?: boolean; children: ReactNo
     document.title = `${props.title} | ${clinic.name}`;
   }, [props.title, clinic.name]);
 
+  // A new page starts at its top, like any other website.
+  useEffect(() => window.scrollTo(0, 0), []);
+
   return (
     <main className={props.narrow ? "page narrow" : "page"}>
       <h1>{props.title}</h1>

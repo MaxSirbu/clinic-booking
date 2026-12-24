@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router";
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import type { UserView } from "../../server/src/schemas.ts";
 import { Layout } from "./components/Layout.tsx";
 import { Page } from "./components/Page.tsx";
+import { Agenda } from "./pages/Agenda.tsx";
 import { AppointmentPage } from "./pages/AppointmentPage.tsx";
+import { Emails } from "./pages/admin/Emails.tsx";
+import { Refunds } from "./pages/admin/Refunds.tsx";
+import { Services } from "./pages/admin/Services.tsx";
+import { SpecialistPage } from "./pages/admin/SpecialistPage.tsx";
+import { Specialists } from "./pages/admin/Specialists.tsx";
 import { Booking } from "./pages/Booking.tsx";
 import { ChoosePassword } from "./pages/ChoosePassword.tsx";
 import { DemoPayment } from "./pages/DemoPayment.tsx";
@@ -69,6 +75,28 @@ export function App() {
             </Only>
           }
         />
+        <Route
+          path="/agenda"
+          element={
+            <Only roles={["specialist", "admin"]}>
+              <Agenda />
+            </Only>
+          }
+        />
+        <Route
+          path="/administrare"
+          element={
+            <Only roles={["admin"]}>
+              <Outlet />
+            </Only>
+          }
+        >
+          <Route path="servicii" element={<Services />} />
+          <Route path="specialisti" element={<Specialists />} />
+          <Route path="specialisti/:id" element={<SpecialistPage />} />
+          <Route path="returnari" element={<Refunds />} />
+          <Route path="emailuri" element={<Emails />} />
+        </Route>
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

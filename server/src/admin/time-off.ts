@@ -79,7 +79,7 @@ export function adminTimeOffRoutes(app: App, { config, pool, now }: Context) {
           throw new AppError(
             409,
             "has_appointments",
-            `Există programări în această perioadă (${booked}). Anulați-le sau mutați-le întâi.`,
+            `Există programări în această perioadă (${booked}). Anulați-le întâi.`,
           );
         }
         return { id };
