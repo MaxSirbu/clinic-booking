@@ -11,6 +11,8 @@ import { catalogRoutes } from "./catalog/routes.ts";
 import type { Config } from "./config.ts";
 import type { Pool } from "./db/pool.ts";
 import { documentApi } from "./docs.ts";
+import type { Mailer } from "./email/outbox.ts";
+import { emailRoutes } from "./email/routes.ts";
 import { handleError } from "./errors.ts";
 import { protect } from "./protection.ts";
 import { schedulingRoutes } from "./scheduling/routes.ts";
@@ -19,6 +21,8 @@ import { schedulingRoutes } from "./scheduling/routes.ts";
 export type Context = {
   config: Config;
   pool: Pool;
+  /** Null when no mail server is configured. */
+  mailer: Mailer | null;
   now: () => Date;
 };
 
@@ -52,6 +56,7 @@ export async function buildApp(ctx: Context): Promise<App> {
   adminSpecialistRoutes(app, ctx);
   adminTimeOffRoutes(app, ctx);
   adminPatientRoutes(app, ctx);
+  emailRoutes(app, ctx);
 
   return app;
 }

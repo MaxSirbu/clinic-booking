@@ -9,5 +9,10 @@ services:
     ports: ["127.0.0.1:54329:5432"]
     volumes: ["db:/var/lib/postgresql"]
 
+  # Catches every email. Open http://localhost:8025 to read them; nothing leaves the computer.
+  mail:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+
 volumes:
   db:

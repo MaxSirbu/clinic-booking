@@ -61,11 +61,7 @@ export function schedulingRoutes(app: App, { config, pool, now }: Context) {
       if (patientId === undefined) {
         throw new AppError(400, "patient_missing", "Alegeți pacientul.");
       }
-      const appointment = await book(
-        pool,
-        { ...request.body, patientId },
-        { timeZone: config.timeZone, now: now() },
-      );
+      const appointment = await book(pool, { ...request.body, patientId }, config, now());
       return reply.code(201).send(appointment);
     },
   );
@@ -135,7 +131,7 @@ export function schedulingRoutes(app: App, { config, pool, now }: Context) {
         response: { 200: AppointmentView },
       },
     },
-    (request) => cancel(pool, signedIn(request), request.params.id, now()),
+    (request) => cancel(pool, signedIn(request), request.params.id, config, now()),
   );
 
   app.post(

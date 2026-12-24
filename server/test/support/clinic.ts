@@ -1,6 +1,7 @@
 import { buildApp, type Context } from "../../src/app.ts";
 import { createSession } from "../../src/auth/sessions.ts";
 import { loadConfig } from "../../src/config.ts";
+import type { Email } from "../../src/email/outbox.ts";
 import { createTestDatabase } from "./database.ts";
 
 /** Monday, 1 March 2027, 08:00 in Chisinau (UTC+2). Tests always start at this moment. */
@@ -10,9 +11,16 @@ export const MONDAY_8AM = "2027-03-01T06:00:00.000Z";
 export async function openClinic(overrides: Partial<Context> = {}) {
   const database = await createTestDatabase();
   const clock = { now: new Date(MONDAY_8AM) };
+  const mailbox = { broken: false, received: [] as Email[] };
   const ctx: Context = {
     config: loadConfig({}),
     pool: database.pool,
+    mailer: {
+      async send(email) {
+        if (mailbox.broken) throw new Error("mail server is down");
+        mailbox.received.push(email);
+      },
+    },
     now: () => clock.now,
     ...overrides,
   };
@@ -22,6 +30,7 @@ export async function openClinic(overrides: Partial<Context> = {}) {
     app,
     ctx,
     clock,
+    mailbox,
     pool: database.pool,
     close: async () => {
       await app.close();

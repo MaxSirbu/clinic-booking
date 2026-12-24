@@ -1,5 +1,8 @@
 import type { User } from "../auth/sessions.ts";
+import type { Config } from "../config.ts";
 import { type Db, inTransaction, type Pool } from "../db/pool.ts";
+import { queueEmail } from "../email/outbox.ts";
+import { bookingCancelled, bookingConfirmed } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
 import { findFreeStarts } from "./availability.ts";
 
@@ -63,7 +66,8 @@ export type Booking = {
 export async function book(
   pool: Pool,
   booking: Booking,
-  clinic: { timeZone: string; now: Date },
+  config: Config,
+  now: Date,
 ): Promise<Appointment> {
   const startsAt = new Date(booking.startsAt);
 
@@ -82,9 +86,13 @@ export async function book(
 
     const day = await db.query<{ date: string }>(
       "SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS date",
-      [startsAt, clinic.timeZone],
+      [startsAt, config.timeZone],
     );
-    const free = await findFreeStarts(db, { ...booking, from: day.rows[0]!.date, days: 1 }, clinic);
+    const free = await findFreeStarts(
+      db,
+      { ...booking, from: day.rows[0]!.date, days: 1 },
+      { timeZone: config.timeZone, now },
+    );
     if (!free.includes(startsAt.toISOString())) throw slotTaken();
 
     const created = await db.query<{ id: number }>(
@@ -95,9 +103,15 @@ export async function book(
               price_cents, deposit_cents, $5
        FROM services WHERE id = $3
        RETURNING id`,
-      [booking.patientId, booking.specialistId, booking.serviceId, startsAt, clinic.now],
+      [booking.patientId, booking.specialistId, booking.serviceId, startsAt, now],
     );
-    return (await findAppointment(db, created.rows[0]!.id))!;
+    const appointment = (await findAppointment(db, created.rows[0]!.id))!;
+    await queueEmail(
+      db,
+      { kind: "booking_confirmed", ...bookingConfirmed(config, appointment) },
+      now,
+    );
+    return appointment;
   }).catch((error) => {
     if (isOverlap(error, "specialist_is_free")) throw slotTaken();
     if (isOverlap(error, "patient_is_free")) {
@@ -146,18 +160,33 @@ export async function listAgenda(
   return result.rows;
 }
 
-export async function cancel(db: Db, user: User, id: number, now: Date): Promise<Appointment> {
-  await findAppointmentFor(db, user, id);
-  // The conditions are part of the UPDATE, so two clicks at once cannot both succeed.
-  const cancelled = await db.query(
-    `UPDATE appointments SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3
-     WHERE id = $1 AND status IN ('awaiting_payment', 'confirmed') AND starts_at > $2`,
-    [id, now, user.id],
-  );
-  if (cancelled.rowCount === 0) {
-    throw new AppError(409, "cannot_cancel", "Programarea nu mai poate fi anulată.");
-  }
-  return (await findAppointment(db, id))!;
+export async function cancel(
+  pool: Pool,
+  user: User,
+  id: number,
+  config: Config,
+  now: Date,
+): Promise<Appointment> {
+  return inTransaction(pool, async (db) => {
+    await findAppointmentFor(db, user, id);
+    // The conditions are part of the UPDATE, so two clicks at once cannot both succeed.
+    const cancelled = await db.query(
+      `UPDATE appointments SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3
+       WHERE id = $1 AND status IN ('awaiting_payment', 'confirmed') AND starts_at > $2`,
+      [id, now, user.id],
+    );
+    if (cancelled.rowCount === 0) {
+      throw new AppError(409, "cannot_cancel", "Programarea nu mai poate fi anulată.");
+    }
+    const appointment = (await findAppointment(db, id))!;
+    const byPatient = user.id === appointment.patientId;
+    await queueEmail(
+      db,
+      { kind: "booking_cancelled", ...bookingCancelled(config, appointment, byPatient) },
+      now,
+    );
+    return appointment;
+  });
 }
 
 /** After the start time, the specialist or the reception notes whether the patient came. */
@@ -179,4 +208,17 @@ export async function recordOutcome(
     throw new AppError(409, "not_started", "Prezența se notează după ora de început.");
   }
   return (await findAppointment(db, id))!;
+}
+
+/** Appointments that start within a day. Skips those booked so late that a reminder is noise. */
+export async function appointmentsToRemind(db: Db, now: Date): Promise<Appointment[]> {
+  const result = await db.query<Appointment>(
+    `${SELECT_APPOINTMENTS}
+     WHERE a.status = 'confirmed'
+       AND a.starts_at > $1 AND a.starts_at <= $1::timestamptz + interval '24 hours'
+       AND a.created_at < a.starts_at - interval '24 hours'
+       AND NOT EXISTS (SELECT 1 FROM emails WHERE once_key = 'reminder:' || a.id)`,
+    [now],
+  );
+  return result.rows;
 }

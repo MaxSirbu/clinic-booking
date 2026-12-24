@@ -1,0 +1,50 @@
+import type { Config } from "../config.ts";
+import type { Appointment } from "../scheduling/appointments.ts";
+import type { Email } from "./outbox.ts";
+
+/** "marți, 2 martie 2027, ora 10:00", in the clinic's time zone. */
+function when(config: Config, startsAt: string) {
+  const date = new Date(startsAt);
+  const day = new Intl.DateTimeFormat("ro-RO", {
+    dateStyle: "full",
+    timeZone: config.timeZone,
+  }).format(date);
+  const time = new Intl.DateTimeFormat("ro-RO", {
+    timeStyle: "short",
+    timeZone: config.timeZone,
+  }).format(date);
+  return `${day}, ora ${time}`;
+}
+
+// Emails can be read by others, so they never name the service. It is shown only in the account.
+function message(config: Config, appointment: Appointment, subject: string, lines: string[]) {
+  return {
+    to: appointment.patientEmail,
+    subject,
+    body: [
+      `Bună ziua, ${appointment.patientName},`,
+      ...lines,
+      `Detalii: ${config.appUrl}/programari`,
+      config.clinicName,
+    ].join("\n\n"),
+  } satisfies Email;
+}
+
+export const bookingConfirmed = (config: Config, a: Appointment) =>
+  message(config, a, "Programare confirmată", [
+    `Vă așteptăm ${when(config, a.startsAt)}, la ${a.specialistName}.`,
+    "Dacă nu mai puteți ajunge, anulați din contul dumneavoastră.",
+  ]);
+
+export const bookingCancelled = (config: Config, a: Appointment, byPatient: boolean) =>
+  message(config, a, "Programare anulată", [
+    byPatient
+      ? `Ați anulat programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`
+      : `Clinica a anulat programarea de ${when(config, a.startsAt)}, la ${a.specialistName}. ` +
+        "Ne pare rău. Puteți alege altă oră pe site.",
+  ]);
+
+export const reminder = (config: Config, a: Appointment) =>
+  message(config, a, "Vă așteptăm în curând", [
+    `Vă reamintim de programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`,
+  ]);

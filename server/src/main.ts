@@ -1,16 +1,22 @@
-import { buildApp } from "./app.ts";
+import { buildApp, type Context } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { migrate } from "./db/migrate.ts";
 import { createPool } from "./db/pool.ts";
+import { createMailer } from "./email/mailer.ts";
+import { startJobs } from "./jobs.ts";
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 await migrate(pool);
-const app = await buildApp({ config, pool, now: () => new Date() });
+
+const ctx: Context = { config, pool, mailer: createMailer(config), now: () => new Date() };
+const app = await buildApp(ctx);
+const stopJobs = startJobs(ctx);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
     await app.close();
+    await stopJobs();
     await pool.end();
     process.exit(0);
   });
