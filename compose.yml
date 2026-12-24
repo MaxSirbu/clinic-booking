@@ -1,0 +1,13 @@
+# Local services for people who use Docker. Without Docker, `npm run db` starts PostgreSQL directly.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: clinic
+      POSTGRES_PASSWORD: clinic
+      POSTGRES_DB: clinic
+    ports: ["127.0.0.1:54329:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+
+volumes:
+  db:

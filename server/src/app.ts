@@ -1,11 +1,13 @@
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify from "fastify";
 import type { Config } from "./config.ts";
+import type { Pool } from "./db/pool.ts";
 import { handleError } from "./errors.ts";
 
 /** Everything a route needs. Tests pass their own version. */
 export type Context = {
   config: Config;
+  pool: Pool;
   now: () => Date;
 };
 
@@ -21,7 +23,10 @@ export async function buildApp(ctx: Context): Promise<App> {
   const app = createServer(ctx);
   app.setErrorHandler(handleError);
 
-  app.get("/api/health", async () => ({ ok: true }));
+  app.get("/api/health", async () => {
+    await ctx.pool.query("SELECT 1");
+    return { ok: true };
+  });
 
   return app;
 }
