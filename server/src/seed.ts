@@ -198,6 +198,8 @@ async function addActivity() {
     await addUser(RECEPTION.email, RECEPTION.name, "reception");
     await addSettings(pool, config, admin, now);
   }
+  // A visitor may have tried the button that closes an account.
+  await pool.query("UPDATE users SET disabled_at = NULL WHERE email LIKE '%@clinic.example'");
   await fillAgenda(pool, config, admin, now);
   await finishVisits(pool, config, (await find(RECEPTION.email))!, now);
 }
