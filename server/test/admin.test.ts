@@ -57,6 +57,11 @@ test("every administration route is closed to visitors and specialists", async (
   const ionUser = await userOfSpecialist(clinic, ion);
   const routes = [
     ["GET", "/api/admin/services"],
+    ["GET", "/api/admin/patients"],
+    ["GET", "/api/admin/patients/1"],
+    ["GET", "/api/admin/patients.csv"],
+    ["PUT", "/api/admin/patients/1"],
+    ["POST", "/api/admin/patients/1/erase"],
     ["GET", "/api/admin/rooms"],
     ["POST", "/api/admin/rooms"],
     ["PUT", "/api/admin/rooms/1"],
@@ -184,7 +189,7 @@ test("the reception finds patients, and only patients", async () => {
   const search = async (text: string) =>
     (await send(clinic, admin, "GET", `/api/admin/patients?search=${text}`))
       .json()
-      .map((p: { name: string }) => p.name);
+      .patients.map((p: { name: string }) => p.name);
   assert.deepEqual(await search("ANA"), ["Ana Rusu"]);
   assert.deepEqual(await search("ion"), []);
   assert.deepEqual(await search("%25%25"), []);

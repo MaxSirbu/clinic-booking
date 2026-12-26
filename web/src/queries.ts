@@ -8,11 +8,14 @@ import type {
   ClinicView,
   EmailView,
   FreeTimes,
+  PatientCard,
+  PatientList,
   RoomView,
   ServiceView,
   SpecialistView,
   TimeOffView,
   UserView,
+  VisitHistory,
   WaitingView,
 } from "../../server/src/schemas.ts";
 import { api } from "./api.ts";
@@ -62,6 +65,29 @@ export const useChanges = (appointmentId: number) =>
   useQuery({
     queryKey: ["appointments", "changes", appointmentId],
     queryFn: () => api<AppointmentChange[]>("GET", `/appointments/${appointmentId}/changes`),
+  });
+
+export const usePatients = (search: string, tag: string, offset: number) =>
+  useQuery({
+    queryKey: ["patients", "list", search, tag, offset],
+    queryFn: () => {
+      const query = new URLSearchParams({ search, offset: String(offset) });
+      if (tag) query.set("tag", tag);
+      return api<PatientList>("GET", `/admin/patients?${query}`);
+    },
+    placeholderData: (previous) => previous,
+  });
+
+export const usePatient = (id: string) =>
+  useQuery({
+    queryKey: ["patients", id],
+    queryFn: () => api<PatientCard>("GET", `/admin/patients/${id}`),
+  });
+
+export const useVisitHistory = (appointmentId: number) =>
+  useQuery({
+    queryKey: ["patients", "history", appointmentId],
+    queryFn: () => api<VisitHistory>("GET", `/appointments/${appointmentId}/patient`),
   });
 
 export const useWaitingList = () =>

@@ -526,11 +526,69 @@ legend {
 .rows a {
   font-weight: 650;
 }
+.sections .rows > li {
+  grid-template-columns: minmax(10rem, auto) minmax(0, 1fr) auto;
+}
 .rows.wide > li {
   grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) auto auto;
 }
 .part {
   margin-top: 3.5rem;
+}
+.after-card {
+  margin-top: 0.75rem;
+}
+.written-text {
+  white-space: pre-line;
+}
+.tag {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0 0.5rem;
+  font-size: 0.89rem;
+  background: var(--mist);
+  border-radius: 0.3rem;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filters > * {
+  margin-bottom: 1rem;
+}
+.filters > .field:first-child {
+  flex: 1 1 16rem;
+}
+.table {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.7rem 1rem 0.7rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-size: 0.89rem;
+  color: var(--muted);
+}
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+th.number:not(:last-child),
+td.number:not(:last-child) {
+  padding-right: 2rem;
+}
+td a {
+  font-weight: 650;
 }
 .history {
   margin: 0;

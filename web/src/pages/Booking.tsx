@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import type { AppointmentView, BookingView, PatientView } from "../../../server/src/schemas.ts";
+import type { AppointmentView, BookingView } from "../../../server/src/schemas.ts";
 import { ApiError, api } from "../api.ts";
 import { AppointmentCard } from "../components/AppointmentCard.tsx";
 import { Area, Failure, ListState, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { PatientFields, readPatient } from "../components/PatientFields.tsx";
-import { PatientPicker } from "../components/PatientPicker.tsx";
+import { PatientPicker, type PickedPatient } from "../components/PatientPicker.tsx";
 import { RepeatFields, readRepeat } from "../components/RepeatFields.tsx";
 import { WaitingListForm } from "../components/WaitingListForm.tsx";
 import { WeekPicker } from "../components/WeekPicker.tsx";
@@ -26,7 +26,7 @@ export function Booking() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useDraft();
-  const [patient, setPatient] = useState<PatientView | null>(null);
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
   const services = useServices();
   const specialists = useSpecialists();
 

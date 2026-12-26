@@ -19,6 +19,7 @@ export const ro: Texts = {
     agenda: "Agenda",
     specialists: "Specialiști",
     services: "Servicii",
+    patients: "Pacienți",
     waitingList: "Lista de așteptare",
     refunds: "Returnări",
     emails: "Emailuri",
@@ -37,6 +38,8 @@ export const ro: Texts = {
   cancel: "Renunțați",
   add: "Adăugați",
   remove: "Ștergeți",
+  saved: "Salvat",
+  download: "Descărcați ca tabel",
   close: "Închideți",
   back: "Înapoi",
   next: "Înainte",
@@ -193,6 +196,35 @@ export const ro: Texts = {
     empty: "Nimeni nu așteaptă o oră liberă.",
     waits: "Așteaptă",
     told: "A primit email",
+  },
+
+  patients: {
+    search: "Nume, email sau telefon",
+    tag: "Etichetă",
+    allTags: "Toate",
+    visits: "Vizite",
+    noShows: "Nu a venit",
+    lastVisit: "Ultima vizită",
+    details: "Date",
+    appointments: "Programări",
+    none: "Nicio programare până acum.",
+    tags: "Etichete",
+    tagsHint: "Separate prin virgulă, de exemplu: genunchi, fidel",
+    notes: "Notițe",
+    notesHint: "Notițele și etichetele le vede doar clinica.",
+    open: "Deschideți fișa pacientului",
+    erase: "Uitați acest pacient",
+    eraseQuestion: "Uitați acest pacient?",
+    eraseYes: "Da, uitați",
+    eraseWhy:
+      "Numele, contactele, notițele și mesajele se șterg definitiv. Vizitele rămân în evidență, fără nume.",
+  },
+
+  treatment: {
+    notes: "Despre pacient",
+    recommendations: "Recomandări",
+    write: "Ce trebuie să facă pacientul. Le citește cu linkul din email.",
+    before: "Vizite anterioare",
   },
 
   history: {

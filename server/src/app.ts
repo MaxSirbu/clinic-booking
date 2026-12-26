@@ -1,7 +1,6 @@
 import cookie from "@fastify/cookie";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, { type FastifyLoggerOptions } from "fastify";
-import { adminPatientRoutes } from "./admin/patients.ts";
 import { adminRoomRoutes } from "./admin/rooms.ts";
 import { adminServiceRoutes } from "./admin/services.ts";
 import { adminSpecialistRoutes } from "./admin/specialists.ts";
@@ -16,6 +15,7 @@ import type { Mailer } from "./email/outbox.ts";
 import { emailRoutes } from "./email/routes.ts";
 import { handleError } from "./errors.ts";
 import { identifyLanguage } from "./language.ts";
+import { patientRoutes } from "./patients/routes.ts";
 import type { PaymentProvider } from "./payments/provider.ts";
 import { paymentRoutes } from "./payments/routes.ts";
 import { protect } from "./protection.ts";
@@ -80,7 +80,7 @@ export async function buildApp(ctx: Context): Promise<App> {
   adminServiceRoutes(app, ctx);
   adminSpecialistRoutes(app, ctx);
   adminTimeOffRoutes(app, ctx);
-  adminPatientRoutes(app, ctx);
+  patientRoutes(app, ctx);
   emailRoutes(app, ctx);
   await serveWebsite(app, ctx.websiteFolder);
 

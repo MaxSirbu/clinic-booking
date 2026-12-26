@@ -15,11 +15,13 @@ const LINKS = {
   reception: [
     ["/agenda", "agenda"],
     ["/", "newAppointment"],
+    ["/patients", "patients"],
     ["/waiting-list", "waitingList"],
   ],
   admin: [
     ["/agenda", "agenda"],
     ["/", "newAppointment"],
+    ["/patients", "patients"],
     ["/waiting-list", "waitingList"],
     ["/admin/specialists", "specialists"],
     ["/admin/services", "services"],

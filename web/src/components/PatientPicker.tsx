@@ -1,16 +1,23 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import type { PatientView } from "../../../server/src/schemas.ts";
+import type { PatientList } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { useLanguage } from "../language.ts";
 import { Failure, Field, onSubmit } from "./form.tsx";
 import { Modal } from "./Modal.tsx";
 import { PatientFields, readPatient } from "./PatientFields.tsx";
 
+export type PickedPatient = {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+};
+
 /** For the reception: finds the patient the appointment is for, or adds a new one. */
 export function PatientPicker(props: {
-  value: PatientView | null;
-  onChange: (patient: PatientView | null) => void;
+  value: PickedPatient | null;
+  onChange: (patient: PickedPatient | null) => void;
 }) {
   const { t } = useLanguage();
   const [typed, setTyped] = useState("");
@@ -18,8 +25,10 @@ export function PatientPicker(props: {
   const search = useDeferredValue(typed.trim());
   const { data, error } = useQuery({
     queryKey: ["patients", "search", search],
-    queryFn: () =>
-      api<PatientView[]>("GET", `/admin/patients?search=${encodeURIComponent(search)}`),
+    queryFn: async () =>
+      (
+        await api<PatientList>("GET", `/admin/patients?search=${encodeURIComponent(search)}`)
+      ).patients.slice(0, 10),
     enabled: search.length >= 2 && !props.value,
     placeholderData: (previous) => previous,
   });
@@ -76,7 +85,7 @@ export function PatientPicker(props: {
 
 export function NewPatient(props: {
   onClose: () => void;
-  onAdded: (patient: PatientView) => void;
+  onAdded: (patient: PickedPatient) => void;
 }) {
   const { t } = useLanguage();
   const add = useMutation({

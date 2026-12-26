@@ -20,6 +20,12 @@ export const PatientInput = Type.Object({
   phone: Phone,
 });
 
+export const PatientUpdate = Type.Object({
+  ...PatientInput.properties,
+  notes: Type.String({ maxLength: 5000 }),
+  tags: Type.Array(Type.String({ minLength: 1, maxLength: 40 }), { maxItems: 20 }),
+});
+
 /** What a patient writes when booking. There is no account behind it. */
 export const PatientDetails = Type.Object({
   firstName: PersonName,
@@ -94,6 +100,7 @@ export const BookingView = Type.Object({
   address: Type.String(),
   patientName: Type.String(),
   patientNote: Type.String(),
+  recommendations: Type.String({ description: "Written by the specialist after the visit" }),
 });
 
 /** The same appointment, for the people who work at the clinic. */
@@ -175,11 +182,49 @@ export const TimeOffView = Type.Object({
   reason: Type.String(),
 });
 
-export const PatientView = Type.Object({
+/** One line in the list of patients. */
+export const PatientRow = Type.Object({
   id: Id,
   name: Type.String(),
   email: Type.Union([Type.String(), Type.Null()]),
   phone: Type.Union([Type.String(), Type.Null()]),
+  tags: Type.Array(Type.String()),
+  visits: Type.Integer(),
+  noShows: Type.Integer(),
+  lastVisit: Type.Union([Instant, Type.Null()]),
+});
+export const PatientList = Type.Object({
+  total: Type.Integer(),
+  patients: Type.Array(PatientRow),
+  tags: Type.Array(Type.String(), { description: "Every tag in use" }),
+});
+
+export const PatientCard = Type.Object({
+  id: Id,
+  firstName: Type.String(),
+  lastName: Type.String(),
+  email: Type.Union([Type.String(), Type.Null()]),
+  phone: Type.Union([Type.String(), Type.Null()]),
+  notes: Type.String(),
+  tags: Type.Array(Type.String()),
+  createdAt: Instant,
+  appointments: Type.Array(AppointmentView),
+});
+
+/** What whoever treats a patient has to know. */
+export const VisitHistory = Type.Object({
+  notes: Type.String(),
+  tags: Type.Array(Type.String()),
+  visits: Type.Array(
+    Type.Object({
+      id: Id,
+      startsAt: Instant,
+      serviceName: Type.String(),
+      serviceNameEn: Type.String(),
+      specialistName: Type.String(),
+      recommendations: Type.String(),
+    }),
+  ),
 });
 
 // The text is left out on purpose: it can contain a private link.
@@ -224,6 +269,10 @@ export type UserView = Static<typeof UserView>;
 export type Shift = Static<typeof Shift>;
 export type AdminSpecialistView = Static<typeof AdminSpecialistView>;
 export type TimeOffView = Static<typeof TimeOffView>;
-export type PatientView = Static<typeof PatientView>;
+export type PatientUpdate = Static<typeof PatientUpdate>;
+export type PatientRow = Static<typeof PatientRow>;
+export type PatientList = Static<typeof PatientList>;
+export type PatientCard = Static<typeof PatientCard>;
+export type VisitHistory = Static<typeof VisitHistory>;
 export type EmailView = Static<typeof EmailView>;
 export type ClinicView = Static<typeof ClinicView>;

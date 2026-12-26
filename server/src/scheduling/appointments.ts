@@ -42,6 +42,7 @@ export type Appointment = {
   patientEmail: string | null;
   patientPhone: string | null;
   patientNote: string;
+  recommendations: string;
   /** The language of the patient's emails. Null means the clinic's. Not sent to the browser either. */
   patientLanguage: Language | null;
 };
@@ -55,6 +56,7 @@ const SELECT_APPOINTMENTS = `
          a.deposit_cents AS "depositCents",
          a.hold_expires_at AS "holdExpiresAt",
          a.patient_note  AS "patientNote",
+         a.recommendations,
          pay.status      AS "paymentStatus",
          sv.id           AS "serviceId",
          sv.name         AS "serviceName",
@@ -128,9 +130,10 @@ export async function book(
     // The order (patient, then specialist) is the same everywhere, for the same reason.
     const patientId =
       "id" in patient ? patient.id : await findOrAddPatient(db, patient, patient.language, now);
-    const found = await db.query("SELECT 1 FROM patients WHERE id = $1 FOR NO KEY UPDATE", [
-      patientId,
-    ]);
+    const found = await db.query(
+      "SELECT 1 FROM patients WHERE id = $1 AND erased_at IS NULL FOR NO KEY UPDATE",
+      [patientId],
+    );
     if (found.rowCount === 0)
       throw notFound({ en: "This patient does not exist.", ro: "Pacientul nu există." });
     if (visitor) await refuseTooMany(db, visitor.email, now);
@@ -253,6 +256,15 @@ export async function findAppointmentByKey(db: Db, key: string): Promise<Appoint
   const result = await db.query<Appointment>(`${SELECT_APPOINTMENTS} WHERE a.key = $1`, [key]);
   if (!result.rows[0]) throw noAppointment();
   return result.rows[0];
+}
+
+/** Everything one patient ever booked, the newest first. */
+export async function listForPatient(db: Db, patientId: number): Promise<Appointment[]> {
+  const result = await db.query<Appointment>(
+    `${SELECT_APPOINTMENTS} WHERE a.patient_id = $1 ORDER BY a.starts_at DESC`,
+    [patientId],
+  );
+  return result.rows;
 }
 
 /** Upcoming appointments of everyone who uses this email. */

@@ -79,6 +79,12 @@ function Details({ booking: a }: { booking: BookingView }) {
         </p>
       )}
 
+      {a.recommendations && (
+        <section className="part">
+          <h2>{t.treatment.recommendations}</h2>
+          <p className="written-text">{a.recommendations}</p>
+        </section>
+      )}
       <Failure error={pay.error ?? cancel.error} />
       <div className="actions">
         {active && !started && (

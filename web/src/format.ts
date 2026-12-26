@@ -34,6 +34,8 @@ export function useFormat() {
     date,
     time,
     day,
+    shortDate: (instant: string) =>
+      date(dateOf(instant), { day: "numeric", month: "short", year: "numeric" }),
     hourOf: (instant: string) => Number(time(instant).slice(0, 2)),
     money: (cents: number) =>
       `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(cents / 100)} ${

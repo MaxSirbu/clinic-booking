@@ -18,6 +18,8 @@ import { ChoosePassword } from "./pages/ChoosePassword.tsx";
 import { DemoPayment } from "./pages/DemoPayment.tsx";
 import { FindBookings } from "./pages/FindBookings.tsx";
 import { ForgotPassword } from "./pages/ForgotPassword.tsx";
+import { PatientPage } from "./pages/PatientPage.tsx";
+import { Patients } from "./pages/Patients.tsx";
 import { SignIn, type WayBack } from "./pages/SignIn.tsx";
 import { useMe } from "./queries.ts";
 
@@ -78,13 +80,16 @@ export function App() {
           }
         />
         <Route
-          path="/waiting-list"
           element={
             <Only roles={["reception", "admin"]}>
-              <WaitingList />
+              <Outlet />
             </Only>
           }
-        />
+        >
+          <Route path="/patients" element={<Patients />} />
+          <Route path="/patients/:id" element={<PatientPage />} />
+          <Route path="/waiting-list" element={<WaitingList />} />
+        </Route>
         <Route
           path="/admin"
           element={

@@ -14,6 +14,7 @@ export const en = {
     agenda: "Agenda",
     specialists: "Specialists",
     services: "Services",
+    patients: "Patients",
     waitingList: "Waiting list",
     refunds: "Refunds",
     emails: "Emails",
@@ -33,6 +34,8 @@ export const en = {
   cancel: "Cancel",
   add: "Add",
   remove: "Remove",
+  saved: "Saved",
+  download: "Download as a table",
   close: "Close",
   back: "Back",
   next: "Next",
@@ -189,6 +192,35 @@ export const en = {
     empty: "Nobody is waiting for a free time.",
     waits: "Waiting",
     told: "Got an email",
+  },
+
+  patients: {
+    search: "Name, email or phone",
+    tag: "Tag",
+    allTags: "All",
+    visits: "Visits",
+    noShows: "Did not come",
+    lastVisit: "Last visit",
+    details: "Details",
+    appointments: "Appointments",
+    none: "No appointments yet.",
+    tags: "Tags",
+    tagsHint: "Separated by commas, for example: knee, regular",
+    notes: "Notes",
+    notesHint: "Only the clinic sees the notes and the tags.",
+    open: "Open the patient's card",
+    erase: "Forget this patient",
+    eraseQuestion: "Forget this patient?",
+    eraseYes: "Yes, forget",
+    eraseWhy:
+      "The name, contacts, notes and messages are removed for good. The visits stay in the accounts, without a name.",
+  },
+
+  treatment: {
+    notes: "About the patient",
+    recommendations: "Recommendations",
+    write: "What the patient should do. They read this with the link from the email.",
+    before: "Earlier visits",
   },
 
   history: {

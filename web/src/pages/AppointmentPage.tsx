@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import type { AppointmentView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { AppointmentCard, stampOf } from "../components/AppointmentCard.tsx";
@@ -9,9 +9,10 @@ import { Failure, ListState } from "../components/form.tsx";
 import { History } from "../components/History.tsx";
 import { MoveAppointment } from "../components/MoveAppointment.tsx";
 import { Page } from "../components/Page.tsx";
+import { Treatment } from "../components/Treatment.tsx";
 import { useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
-import { useAppointment, useChanges, useSpecialists } from "../queries.ts";
+import { useAppointment, useChanges, useMe, useSpecialists } from "../queries.ts";
 
 export function AppointmentPage() {
   const { t } = useLanguage();
@@ -30,6 +31,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
   const { t, pick } = useLanguage();
   const format = useFormat();
   const queryClient = useQueryClient();
+  const me = useMe();
   const changes = useChanges(a.id);
   const colleagues = useSpecialists().data?.filter((s) => s.serviceIds.includes(a.serviceId));
   const started = Date.parse(a.startsAt) <= Date.now();
@@ -71,6 +73,11 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
       >
         <DepositNote appointment={a} />
       </AppointmentCard>
+      {me?.role !== "specialist" && (
+        <p className="after-card">
+          <Link to={`/patients/${a.patientId}`}>{t.patients.open}</Link>
+        </p>
+      )}
 
       <Failure error={cancel.error ?? record.error} />
       <div className="actions">
@@ -116,6 +123,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
           </Confirm>
         )}
       </div>
+      <Treatment key={a.id} appointment={a} />
       {changes.data && (
         <section className="part">
           <h2>{t.history.title}</h2>
