@@ -48,6 +48,8 @@ const service = {
   durationMinutes: 30,
   priceCents: 25_000,
   depositCents: 5_000,
+  breakMinutes: 0,
+  roomIds: [] as number[],
   active: true,
 };
 
@@ -55,6 +57,11 @@ test("every administration route is closed to visitors and specialists", async (
   const ionUser = await userOfSpecialist(clinic, ion);
   const routes = [
     ["GET", "/api/admin/services"],
+    ["GET", "/api/admin/rooms"],
+    ["POST", "/api/admin/rooms"],
+    ["PUT", "/api/admin/rooms/1"],
+    ["GET", "/api/admin/waiting-list"],
+    ["DELETE", "/api/admin/waiting-list/1"],
     ["POST", "/api/admin/services"],
     ["PUT", "/api/admin/services/1"],
     ["GET", "/api/admin/specialists"],
@@ -134,7 +141,7 @@ test("adds a specialist with a schedule, who can then be booked", async () => {
   const free = await clinic.app.inject(
     `/api/availability?serviceId=${massage}&specialistId=${id}&from=2027-03-01`,
   );
-  assert.equal(free.json().starts[0], "2027-03-02T08:00:00.000Z");
+  assert.equal(free.json().times[0].startsAt, "2027-03-02T08:00:00.000Z");
 });
 
 test("refuses a schedule that makes no sense", async () => {

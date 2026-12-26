@@ -41,6 +41,15 @@ export const ServiceView = Type.Object({
   active: Type.Boolean(),
 });
 
+/** What the administrator also sees about a service. */
+export const AdminServiceView = Type.Object({
+  ...ServiceView.properties,
+  breakMinutes: Type.Integer({ description: "Kept free after every appointment" }),
+  roomIds: Type.Array(Id, { description: "Where it can take place. Empty means anywhere." }),
+});
+
+export const RoomView = Type.Object({ id: Id, name: Type.String(), active: Type.Boolean() });
+
 export const SpecialistView = Type.Object({
   id: Id,
   name: Type.String(),
@@ -77,8 +86,10 @@ export const BookingView = Type.Object({
     Type.Literal("refunded"),
     Type.Null(),
   ]),
+  serviceId: Id,
   serviceName: Type.String(),
   serviceNameEn: Type.String(),
+  specialistId: Id,
   specialistName: Type.String(),
   address: Type.String(),
   patientName: Type.String(),
@@ -90,11 +101,51 @@ export const AppointmentView = Type.Object({
   ...BookingView.properties,
   id: Id,
   source: Type.Union([Type.Literal("online"), Type.Literal("reception")]),
-  serviceId: Id,
-  specialistId: Id,
   patientId: Id,
   patientEmail: Type.Union([Type.String(), Type.Null()]),
   patientPhone: Type.Union([Type.String(), Type.Null()]),
+  roomName: Type.Union([Type.String(), Type.Null()]),
+});
+
+/** One line in the history of an appointment. */
+export const AppointmentChange = Type.Object({
+  kind: Type.Union([
+    Type.Literal("booked"),
+    Type.Literal("paid"),
+    Type.Literal("moved"),
+    Type.Literal("cancelled"),
+    Type.Literal("expired"),
+    Type.Literal("completed"),
+    Type.Literal("no_show"),
+  ]),
+  actor: Type.Union([Type.Literal("patient"), Type.Literal("staff"), Type.Literal("system")]),
+  userName: Type.Union([Type.String(), Type.Null()]),
+  oldStartsAt: Type.Union([Instant, Type.Null()]),
+  oldSpecialistName: Type.Union([Type.String(), Type.Null()]),
+  createdAt: Instant,
+});
+
+export const FreeTimes = Type.Object({
+  times: Type.Array(
+    Type.Object({
+      startsAt: Instant,
+      specialistIds: Type.Array(Id, { description: "Who is free then, the least busy first" }),
+    }),
+  ),
+});
+
+export const WaitingView = Type.Object({
+  id: Id,
+  patientId: Id,
+  patientName: Type.String(),
+  patientPhone: Type.Union([Type.String(), Type.Null()]),
+  serviceName: Type.String(),
+  serviceNameEn: Type.String(),
+  specialistName: Type.Union([Type.String(), Type.Null()]),
+  from: LocalDate,
+  to: LocalDate,
+  createdAt: Instant,
+  notifiedAt: Type.Union([Instant, Type.Null()]),
 });
 
 export const UserView = Type.Object({
@@ -160,7 +211,12 @@ export const ClinicView = Type.Object({
 // API changes, the pages that use it stop compiling.
 export type Language = Static<typeof Language>;
 export type ServiceView = Static<typeof ServiceView>;
+export type AdminServiceView = Static<typeof AdminServiceView>;
+export type RoomView = Static<typeof RoomView>;
 export type SpecialistView = Static<typeof SpecialistView>;
+export type AppointmentChange = Static<typeof AppointmentChange>;
+export type FreeTimes = Static<typeof FreeTimes>;
+export type WaitingView = Static<typeof WaitingView>;
 export type PatientDetails = Static<typeof PatientDetails>;
 export type BookingView = Static<typeof BookingView>;
 export type AppointmentView = Static<typeof AppointmentView>;

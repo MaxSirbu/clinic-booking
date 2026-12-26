@@ -1,14 +1,19 @@
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import type {
+  AdminServiceView,
   AdminSpecialistView,
+  AppointmentChange,
   AppointmentView,
   BookingView,
   ClinicView,
   EmailView,
+  FreeTimes,
+  RoomView,
   ServiceView,
   SpecialistView,
   TimeOffView,
   UserView,
+  WaitingView,
 } from "../../server/src/schemas.ts";
 import { api } from "./api.ts";
 import { showByDefault } from "./language.ts";
@@ -43,24 +48,33 @@ export const useSpecialists = () =>
     queryFn: () => api<SpecialistView[]>("GET", "/specialists"),
   });
 
-export function useAvailability(choice: {
-  serviceId: number | null;
-  specialistId: number | null;
-  from: string;
-  days: number;
-}) {
-  const { serviceId, specialistId, from, days } = choice;
-  return useQuery({
-    queryKey: ["availability", serviceId, specialistId, from, days],
-    queryFn: async () => {
-      const query = `serviceId=${serviceId}&specialistId=${specialistId}&from=${from}&days=${days}`;
-      return (await api<{ starts: string[] }>("GET", `/availability?${query}`)).starts;
-    },
-    enabled: serviceId !== null && specialistId !== null,
+export type FreeTime = FreeTimes["times"][number];
+
+export const useFreeTimes = (search: string, from: string, days: number) =>
+  useQuery({
+    queryKey: ["availability", search, from, days],
+    queryFn: async () => (await api<FreeTimes>("GET", `${search}&from=${from}&days=${days}`)).times,
     // Other patients are booking at the same time.
     staleTime: 0,
   });
-}
+
+export const useChanges = (appointmentId: number) =>
+  useQuery({
+    queryKey: ["appointments", "changes", appointmentId],
+    queryFn: () => api<AppointmentChange[]>("GET", `/appointments/${appointmentId}/changes`),
+  });
+
+export const useWaitingList = () =>
+  useQuery({
+    queryKey: ["waiting-list"],
+    queryFn: () => api<WaitingView[]>("GET", "/admin/waiting-list"),
+  });
+
+export const useRooms = () =>
+  useQuery({
+    queryKey: ["admin", "rooms"],
+    queryFn: () => api<RoomView[]>("GET", "/admin/rooms"),
+  });
 
 export const useAppointment = (id: string) =>
   useQuery({
@@ -86,7 +100,7 @@ export const useAgenda = (from: string, days: number) =>
 export const useAdminServices = () =>
   useQuery({
     queryKey: ["admin", "services"],
-    queryFn: () => api<ServiceView[]>("GET", "/admin/services"),
+    queryFn: () => api<AdminServiceView[]>("GET", "/admin/services"),
   });
 
 export const useAdminSpecialists = () =>

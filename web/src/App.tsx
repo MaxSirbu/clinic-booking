@@ -11,6 +11,7 @@ import { Refunds } from "./pages/admin/Refunds.tsx";
 import { Services } from "./pages/admin/Services.tsx";
 import { SpecialistPage } from "./pages/admin/SpecialistPage.tsx";
 import { Specialists } from "./pages/admin/Specialists.tsx";
+import { WaitingList } from "./pages/admin/WaitingList.tsx";
 import { Booking } from "./pages/Booking.tsx";
 import { BookingPage } from "./pages/BookingPage.tsx";
 import { ChoosePassword } from "./pages/ChoosePassword.tsx";
@@ -73,6 +74,14 @@ export function App() {
           element={
             <Only>
               <Agenda />
+            </Only>
+          }
+        />
+        <Route
+          path="/waiting-list"
+          element={
+            <Only roles={["reception", "admin"]}>
+              <WaitingList />
             </Only>
           }
         />

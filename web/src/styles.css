@@ -526,6 +526,23 @@ legend {
 .rows a {
   font-weight: 650;
 }
+.rows.wide > li {
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) auto auto;
+}
+.part {
+  margin-top: 3.5rem;
+}
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history li {
+  display: grid;
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
 .later {
   margin-top: 3.5rem;
 }

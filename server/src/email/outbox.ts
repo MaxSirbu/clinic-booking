@@ -9,6 +9,8 @@ export type Mailer = { send(email: Email): Promise<void> };
 export type EmailKind =
   | "booking_confirmed"
   | "booking_cancelled"
+  | "booking_moved"
+  | "time_is_free"
   | "reminder"
   | "paid_too_late"
   | "find_bookings"

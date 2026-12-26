@@ -14,6 +14,7 @@ export const en = {
     agenda: "Agenda",
     specialists: "Specialists",
     services: "Services",
+    waitingList: "Waiting list",
     refunds: "Refunds",
     emails: "Emails",
     signIn: "Staff sign-in",
@@ -32,6 +33,7 @@ export const en = {
   cancel: "Cancel",
   add: "Add",
   remove: "Remove",
+  close: "Close",
   back: "Back",
   next: "Next",
 
@@ -60,6 +62,8 @@ export const en = {
     what: "What do you need?",
     nothingOffered: "The clinic has no services that can be booked online yet.",
     who: "With whom?",
+    anyone: "Anyone",
+    anyoneWhy: "We show every free time, and pick someone who is free then.",
     when: "When?",
     deposit: (amount: string, hours: number) =>
       `A deposit of ${amount} confirms the appointment. You get it back if you cancel at least ${hours} hours before.`,
@@ -105,6 +109,8 @@ export const en = {
     patient: "Patient",
     notGiven: "not given",
     pay: (amount: string) => `Pay the deposit of ${amount}`,
+    room: "Room",
+    toCalendar: "Add to calendar",
     came: "The patient came",
     didNotCome: "Did not come",
     cancel: "Cancel the appointment",
@@ -150,6 +156,74 @@ export const en = {
     forWhom: "This page is for the people who work at the clinic. Patients need no account.",
     book: "Book an appointment",
     forgot: "Forgot your password?",
+  },
+
+  move: {
+    button: "Move the appointment",
+    title: "Choose another time",
+    now: (when: string) => `Now: ${when}.`,
+    choose: "Choose a time",
+    confirm: (when: string) => `Move to ${when}`,
+  },
+
+  repeat: {
+    label: "Repeats",
+    never: "Only once",
+    every: (weeks: number) => (weeks === 1 ? "Every week" : `Every ${weeks} weeks`),
+    times: "Number of visits",
+    done: (count: number) => (count === 1 ? "Booked one visit" : `Booked ${count} visits`),
+    skipped: "These days were already taken, so nothing was booked on:",
+  },
+
+  waiting: {
+    question: "No time suits you?",
+    join: "Join the waiting list",
+    title: "Waiting list",
+    why: "Tell us when you could come. We will send you an email when a time becomes free.",
+    from: "From",
+    to: "To",
+    consent: "I agree that the clinic keeps these details, to write to me.",
+    joined: "You are on the waiting list",
+    joinedWhy:
+      "We will write to you when a time becomes free. The first person who books it gets it.",
+    empty: "Nobody is waiting for a free time.",
+    waits: "Waiting",
+    told: "Got an email",
+  },
+
+  history: {
+    title: "History",
+    patient: "patient",
+    booked: "Booked",
+    paid: "Deposit paid",
+    moved: "Moved",
+    cancelled: "Cancelled",
+    expired: "Expired, because the deposit was not paid",
+    completed: "The patient came",
+    no_show: "The patient did not come",
+    before: (when: string, who: string) => `Before: ${when}, ${who}`,
+  },
+
+  calendar: {
+    button: "See the agenda in my own calendar",
+    title: "The agenda in your calendar",
+    why: "Add this address in Google Calendar, Outlook or on your phone, as a calendar from the internet. It shows the times and the services, without the names of the patients.",
+    address: "Address",
+    secret:
+      "Anyone with this address can see your agenda. If somebody else got it, make a new one.",
+    copy: "Copy the address",
+    copied: "Copied",
+    reset: "Make a new address",
+  },
+
+  rooms: {
+    title: "Rooms and equipment",
+    why: "When a service needs a room, two appointments never get the same one at the same time.",
+    add: "Add a room",
+    edit: "Change the room",
+    name: "Name",
+    active: "Can be used",
+    closed: "Not in use",
   },
 
   forgot: {
@@ -204,6 +278,8 @@ export const en = {
     description: "Description",
     descriptionEn: "Description in English (optional)",
     minutes: "Duration (minutes)",
+    breakMinutes: "Break after (minutes)",
+    rooms: "Needs one of these rooms",
     price: "Price (lei)",
     depositLei: "Deposit (lei)",
     active: "Can be booked online",

@@ -249,6 +249,7 @@ async function addAppointments(
               specialistId: offer.specialistId,
               startsAt,
               askDeposit: false,
+              by: admin,
             },
             config,
             bookedAt,

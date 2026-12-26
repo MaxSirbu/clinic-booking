@@ -2,10 +2,13 @@ import type { Context } from "./app.ts";
 import { sendWaitingEmails } from "./email/outbox.ts";
 import { queueReminders } from "./email/reminders.ts";
 import { expireUnpaid } from "./payments/payments.ts";
+import { checkWaitingList } from "./scheduling/waiting-list.ts";
 
 /** Everything that happens by itself, without a request. */
-export async function runJobs({ config, pool, mailer, now }: Context) {
+export async function runJobs(ctx: Context) {
+  const { config, pool, mailer, now } = ctx;
   await expireUnpaid(pool, now());
+  await checkWaitingList(ctx);
   await queueReminders(pool, config, now());
   if (mailer) await sendWaitingEmails(pool, mailer, now());
   await pool.query("DELETE FROM sessions WHERE expires_at <= $1", [now()]);

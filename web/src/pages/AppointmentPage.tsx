@@ -6,10 +6,12 @@ import { AppointmentCard, stampOf } from "../components/AppointmentCard.tsx";
 import { Confirm } from "../components/Confirm.tsx";
 import { DepositNote } from "../components/DepositNote.tsx";
 import { Failure, ListState } from "../components/form.tsx";
+import { History } from "../components/History.tsx";
+import { MoveAppointment } from "../components/MoveAppointment.tsx";
 import { Page } from "../components/Page.tsx";
 import { useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
-import { useAppointment } from "../queries.ts";
+import { useAppointment, useChanges, useSpecialists } from "../queries.ts";
 
 export function AppointmentPage() {
   const { t } = useLanguage();
@@ -28,6 +30,8 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
   const { t, pick } = useLanguage();
   const format = useFormat();
   const queryClient = useQueryClient();
+  const changes = useChanges(a.id);
+  const colleagues = useSpecialists().data?.filter((s) => s.serviceIds.includes(a.serviceId));
   const started = Date.parse(a.startsAt) <= Date.now();
   const active = a.status === "confirmed" || a.status === "awaiting_payment";
 
@@ -52,6 +56,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
     ...(a.patientNote ? [{ label: t.contact.note, value: a.patientNote }] : []),
     { label: t.service, value: pick(a.serviceName, a.serviceNameEn) },
     { label: t.specialist, value: a.specialistName },
+    ...(a.roomName ? [{ label: t.appointment.room, value: a.roomName }] : []),
     ...(a.address ? [{ label: t.address, value: a.address }] : []),
     { label: t.price, value: format.money(a.priceCents) },
   ];
@@ -90,6 +95,14 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
           </>
         )}
         {active && !started && (
+          <MoveAppointment
+            appointment={a}
+            path={`/appointments/${a.id}`}
+            specialists={colleagues}
+            weeks={52}
+          />
+        )}
+        {active && !started && (
           <Confirm
             button={t.appointment.cancel}
             question={t.appointment.cancelQuestion}
@@ -103,6 +116,12 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
           </Confirm>
         )}
       </div>
+      {changes.data && (
+        <section className="part">
+          <h2>{t.history.title}</h2>
+          <History changes={changes.data} />
+        </section>
+      )}
     </>
   );
 }

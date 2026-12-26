@@ -28,7 +28,7 @@ async function starts(from: string, days = 1): Promise<string[]> {
     `/api/availability?serviceId=${massage}&specialistId=${ion}&from=${from}&days=${days}`,
   );
   assert.equal(response.statusCode, 200, response.body);
-  return response.json().starts;
+  return response.json().times.map((time: { startsAt: string }) => time.startsAt);
 }
 
 test("offers the working hours of the day, without the lunch break", async () => {

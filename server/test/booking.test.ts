@@ -54,7 +54,9 @@ test("a booked time disappears from the free times", async () => {
   const response = await clinic.app.inject(
     `/api/availability?serviceId=${massage}&specialistId=${ion}&from=2027-03-02&days=1`,
   );
-  const times = response.json().starts.map((t: string) => t.slice(11, 16));
+  const times = response
+    .json()
+    .times.map((time: { startsAt: string }) => time.startsAt.slice(11, 16));
   assert.equal(times.includes("07:00"), true);
   assert.equal(times.includes("07:30"), false);
   assert.equal(times.includes("08:30"), false);
@@ -94,9 +96,9 @@ test("the database refuses a double booking even without the application", async
   const mihai = await addPatient(clinic, "Mihai");
   const insert = (patient: number, from: string, to: string) =>
     clinic.pool.query(
-      `INSERT INTO appointments (patient_id, specialist_id, service_id, starts_at, ends_at,
+      `INSERT INTO appointments (patient_id, specialist_id, service_id, starts_at, ends_at, busy_until,
                                  price_cents, deposit_cents, created_at)
-       VALUES ($1, $2, $3, $4, $5, 0, 0, now())`,
+       VALUES ($1, $2, $3, $4, $5, $5, 0, 0, now())`,
       [patient, ion, massage, from, to],
     );
   await insert(ana, tuesday("08:00"), tuesday("09:00"));

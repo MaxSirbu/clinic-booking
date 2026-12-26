@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { addDays, useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
-import { useAvailability } from "../queries.ts";
+import { type FreeTime, useFreeTimes } from "../queries.ts";
 import { Failure } from "./form.tsx";
 
 const DAYS = 7;
-const LAST_WEEK = 8; // Bookings open 60 days ahead.
 
 const PARTS = [
   { name: "morning", from: 0, to: 12 },
@@ -14,10 +13,12 @@ const PARTS = [
 ] as const;
 
 export function WeekPicker(props: {
-  serviceId: number;
-  specialistId: number;
+  /** Where the free times come from, for example "/availability?serviceId=1". */
+  search: string;
+  /** How many weeks ahead can be opened. */
+  weeks: number;
   value: string | null;
-  onChange: (startsAt: string | null) => void;
+  onChange: (time: FreeTime) => void;
 }) {
   const { t } = useLanguage();
   const format = useFormat();
@@ -29,15 +30,15 @@ export function WeekPicker(props: {
   });
   const [picked, setPicked] = useState<string | null>(null);
   const from = addDays(today, week * DAYS);
-  const { data: starts, error, isPending } = useAvailability({ ...props, from, days: DAYS });
+  const { data: times, error, isPending } = useFreeTimes(props.search, from, DAYS);
 
   const days = Array.from({ length: DAYS }, (_, i) => {
     const date = addDays(from, i);
-    return { date, starts: (starts ?? []).filter((start) => format.dateOf(start) === date) };
+    return { date, times: (times ?? []).filter((t) => format.dateOf(t.startsAt) === date) };
   });
   // Without a choice, open the first day that has something free.
   const wanted = picked ?? (props.value && format.dateOf(props.value));
-  const open = days.find((d) => d.date === wanted) ?? days.find((d) => d.starts.length > 0);
+  const open = days.find((d) => d.date === wanted) ?? days.find((d) => d.times.length > 0);
 
   const turn = (by: number) => {
     setWeek(week + by);
@@ -62,7 +63,7 @@ export function WeekPicker(props: {
         <button
           type="button"
           className="button quiet"
-          disabled={week === LAST_WEEK}
+          disabled={week >= props.weeks - 1}
           onClick={() => turn(1)}
         >
           {t.next}
@@ -76,13 +77,13 @@ export function WeekPicker(props: {
             <button
               type="button"
               aria-pressed={day === open}
-              disabled={day.starts.length === 0}
+              disabled={day.times.length === 0}
               onClick={() => setPicked(day.date)}
             >
               <span>{format.date(day.date, { weekday: "short" })}</span>
               <strong>{format.date(day.date, { day: "numeric" })}</strong>
               <span className="visually-hidden">
-                {day.starts.length === 0 ? t.week.noTimes : t.week.freeTimes(day.starts.length)}
+                {day.times.length === 0 ? t.week.noTimes : t.week.freeTimes(day.times.length)}
               </span>
             </button>
           </li>
@@ -90,11 +91,11 @@ export function WeekPicker(props: {
       </ul>
 
       {isPending && <p className="muted">{t.week.searching}</p>}
-      {starts && !open && <p className="muted">{t.week.empty}</p>}
+      {times && !open && <p className="muted">{t.week.empty}</p>}
       {open &&
         PARTS.map((part) => {
-          const inPart = open.starts.filter((start) => {
-            const hour = format.hourOf(start);
+          const inPart = open.times.filter((time) => {
+            const hour = format.hourOf(time.startsAt);
             return hour >= part.from && hour < part.to;
           });
           if (inPart.length === 0) return null;
@@ -102,14 +103,14 @@ export function WeekPicker(props: {
             <div key={part.name} className="times">
               <h3>{t.week[part.name]}</h3>
               <ul>
-                {inPart.map((start) => (
-                  <li key={start}>
+                {inPart.map((time) => (
+                  <li key={time.startsAt}>
                     <button
                       type="button"
-                      aria-pressed={start === props.value}
-                      onClick={() => props.onChange(start)}
+                      aria-pressed={time.startsAt === props.value}
+                      onClick={() => props.onChange(time)}
                     >
-                      {format.time(start)}
+                      {format.time(time.startsAt)}
                     </button>
                   </li>
                 ))}

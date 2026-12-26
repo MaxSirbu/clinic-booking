@@ -49,8 +49,8 @@ export function bookingConfirmed(config: Config, a: Appointment) {
     },
     ...where(a),
     {
-      en: "If you can no longer come, please cancel with the link below. It is only for you.",
-      ro: "Dacă nu mai puteți ajunge, anulați cu linkul de mai jos. Este doar pentru dumneavoastră.",
+      en: "To move or cancel the appointment, use the link below. It is only for you.",
+      ro: "Ca să mutați sau să anulați programarea, folosiți linkul de mai jos. Este doar pentru dumneavoastră.",
     },
   ]);
 }
@@ -89,6 +89,65 @@ export function bookingCancelled(config: Config, a: Appointment, byPatient: bool
         },
     ...aboutDeposit(a),
   ]);
+}
+
+export function bookingMoved(config: Config, a: Appointment, oldStart: string) {
+  const before = when(config, oldStart);
+  const time = when(config, a.startsAt);
+  return message(config, a, { en: "Appointment moved", ro: "Programare mutată" }, [
+    {
+      en: `Your appointment on ${before.en} was moved to ${time.en}, with ${a.specialistName}.`,
+      ro: `Programarea de ${before.ro} s-a mutat: ${time.ro}, la ${a.specialistName}.`,
+    },
+    ...where(a),
+  ]);
+}
+
+/** One email for a whole treatment, with a link for each visit. */
+export function seriesConfirmed(config: Config, appointments: Appointment[]) {
+  const first = appointments[0]!;
+  const language = first.patientLanguage ?? config.language;
+  return {
+    to: first.patientEmail,
+    subject: { en: "Appointments confirmed", ro: "Programări confirmate" }[language],
+    body: [
+      hello(first.patientName)[language],
+      {
+        en: `We expect you ${appointments.length} times, with ${first.specialistName}:`,
+        ro: `Vă așteptăm de ${appointments.length} ori, la ${first.specialistName}:`,
+      }[language],
+      ...appointments.map((a) =>
+        [when(config, a.startsAt)[language], linkOf(config, a)].join("\n"),
+      ),
+      ...where(first).map((line) => line[language]),
+      config.clinicName,
+    ].join("\n\n"),
+  } satisfies MaybeEmail;
+}
+
+/** For someone on the waiting list. */
+export function timeIsFree(
+  config: Config,
+  patient: { name: string; language: Language | null },
+  serviceName: string,
+) {
+  const language = patient.language ?? config.language;
+  return {
+    subject: { en: "A time is free", ro: "S-a eliberat o oră" }[language],
+    body: [
+      hello(patient.name)[language],
+      {
+        en: "A time you were waiting for is free. The first person who books it gets it:",
+        ro: "S-a eliberat o oră pe care o așteptați. O primește cine o rezervă primul:",
+      }[language],
+      `${config.appUrl}/?service=${encodeURIComponent(serviceName)}`,
+      {
+        en: "You are no longer on the waiting list. If no time suits you, you can join it again.",
+        ro: "Nu mai sunteți pe lista de așteptare. Dacă nicio oră nu vi se potrivește, vă puteți înscrie din nou.",
+      }[language],
+      config.clinicName,
+    ].join("\n\n"),
+  };
 }
 
 export function reminder(config: Config, a: Appointment) {

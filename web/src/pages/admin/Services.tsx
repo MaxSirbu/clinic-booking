@@ -1,19 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { ServiceView } from "../../../../server/src/schemas.ts";
+import type { AdminServiceView } from "../../../../server/src/schemas.ts";
 import { api } from "../../api.ts";
 import { Failure, Field, ListState, onSubmit, text } from "../../components/form.tsx";
 import { Modal } from "../../components/Modal.tsx";
 import { Page } from "../../components/Page.tsx";
 import { useFormat } from "../../format.ts";
 import { useLanguage } from "../../language.ts";
-import { useAdminServices } from "../../queries.ts";
+import { useAdminServices, useRooms } from "../../queries.ts";
+import { Rooms } from "./Rooms.tsx";
 
 export function Services() {
   const { t, pick } = useLanguage();
   const services = useAdminServices();
   const format = useFormat();
-  const [edited, setEdited] = useState<ServiceView | "new" | null>(null);
+  const [edited, setEdited] = useState<AdminServiceView | "new" | null>(null);
 
   return (
     <Page title={t.menu.services}>
@@ -40,6 +41,7 @@ export function Services() {
           {t.services.add}
         </button>
       </div>
+      <Rooms />
       {edited && (
         <ServiceForm service={edited === "new" ? null : edited} onClose={() => setEdited(null)} />
       )}
@@ -47,9 +49,10 @@ export function Services() {
   );
 }
 
-function ServiceForm(props: { service: ServiceView | null; onClose: () => void }) {
+function ServiceForm(props: { service: AdminServiceView | null; onClose: () => void }) {
   const { t } = useLanguage();
   const { service } = props;
+  const rooms = useRooms();
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (form: FormData) => {
@@ -62,6 +65,8 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
         // The form works in lei, the server in bani.
         priceCents: Math.round(Number(form.get("price")) * 100),
         depositCents: Math.round(Number(form.get("deposit")) * 100),
+        breakMinutes: Number(form.get("break")),
+        roomIds: form.getAll("room").map(Number),
         active: form.has("active"),
       };
       return service
@@ -115,6 +120,15 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
             required
           />
           <Field
+            label={t.services.breakMinutes}
+            name="break"
+            type="number"
+            min={0}
+            max={120}
+            defaultValue={service?.breakMinutes ?? 0}
+            required
+          />
+          <Field
             label={t.services.price}
             name="price"
             type="number"
@@ -133,6 +147,22 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
             required
           />
         </div>
+        {rooms.data && rooms.data.length > 0 && (
+          <fieldset className="field">
+            <legend>{t.services.rooms}</legend>
+            {rooms.data.map((room) => (
+              <label key={room.id} className="check">
+                <input
+                  type="checkbox"
+                  name="room"
+                  value={room.id}
+                  defaultChecked={service?.roomIds.includes(room.id)}
+                />
+                {room.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <label className="check">
           <input type="checkbox" name="active" defaultChecked={service?.active ?? true} />
           {t.services.active}

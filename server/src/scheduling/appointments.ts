@@ -6,7 +6,8 @@ import { bookingCancelled, bookingConfirmed } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
 import { findOrAddPatient } from "../patients/patients.ts";
 import type { Language, PatientDetails } from "../schemas.ts";
-import { findFreeStarts } from "./availability.ts";
+import { findFreeStarts, pickRoom } from "./availability.ts";
+import { type Actor, noteChange } from "./history.ts";
 import { FREE_CANCELLATION, MAX_UPCOMING, PAYMENT_TIME } from "./rules.ts";
 
 export type AppointmentStatus =
@@ -19,6 +20,8 @@ export type Appointment = {
   source: "online" | "reception";
   startsAt: string;
   endsAt: string;
+  /** The end of the break after it. */
+  busyUntil: string;
   status: AppointmentStatus;
   priceCents: number;
   depositCents: number;
@@ -31,6 +34,7 @@ export type Appointment = {
   specialistName: string;
   /** Where the patient comes. Empty when the clinic did not write it. */
   address: string;
+  roomName: string | null;
   /** The account of the specialist. Used for access checks, never sent to the browser. */
   specialistUserId: number;
   patientId: number;
@@ -46,6 +50,7 @@ const SELECT_APPOINTMENTS = `
   SELECT a.id, a.key, a.status, a.source,
          a.starts_at     AS "startsAt",
          a.ends_at       AS "endsAt",
+         a.busy_until    AS "busyUntil",
          a.price_cents   AS "priceCents",
          a.deposit_cents AS "depositCents",
          a.hold_expires_at AS "holdExpiresAt",
@@ -58,6 +63,7 @@ const SELECT_APPOINTMENTS = `
          sp.user_id      AS "specialistUserId",
          su.full_name    AS "specialistName",
          sp.address,
+         r.name          AS "roomName",
          p.id            AS "patientId",
          btrim(p.first_name || ' ' || p.last_name) AS "patientName",
          p.email         AS "patientEmail",
@@ -68,6 +74,7 @@ const SELECT_APPOINTMENTS = `
   JOIN specialists sp ON sp.id = a.specialist_id
   JOIN users su       ON su.id = sp.user_id
   JOIN patients p     ON p.id = a.patient_id
+  LEFT JOIN rooms r ON r.id = a.room_id
   LEFT JOIN payments pay ON pay.appointment_id = a.id
 `;
 
@@ -76,7 +83,16 @@ export async function findAppointment(db: Db, id: number): Promise<Appointment |
   return result.rows[0] ?? null;
 }
 
-const slotTaken = () =>
+/** The day of a moment on the clinic's calendar, as YYYY-MM-DD. */
+export async function localDate(db: Db, moment: Date, timeZone: string): Promise<string> {
+  const day = await db.query<{ date: string }>(
+    "SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS date",
+    [moment, timeZone],
+  );
+  return day.rows[0]!.date;
+}
+
+export const slotTaken = () =>
   new AppError(409, "slot_taken", {
     en: "This time is no longer free. Choose another one.",
     ro: "Ora aleasă nu mai este liberă. Alegeți alta.",
@@ -91,6 +107,9 @@ export type Booking = {
   note?: string;
   /** Hold the time until the deposit is paid, if the service has one. */
   askDeposit: boolean;
+  by: Actor;
+  /** No email about this one, because another one will cover it. */
+  quiet?: boolean;
 };
 
 export async function book(
@@ -119,23 +138,24 @@ export async function book(
       booking.specialistId,
     ]);
 
-    const day = await db.query<{ date: string }>(
-      "SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS date",
-      [startsAt, config.timeZone],
-    );
+    const { serviceId, specialistId } = booking;
     const free = await findFreeStarts(
       db,
-      { ...booking, from: day.rows[0]!.date, days: 1 },
-      { timeZone: config.timeZone, now },
+      { serviceId, specialistId, from: await localDate(db, startsAt, config.timeZone), days: 1 },
+      { timeZone: config.timeZone, now, atReception: !visitor },
     );
     if (!free.includes(startsAt.toISOString())) throw slotTaken();
+    const busyUntil = await endOfBreak(db, serviceId, startsAt);
+    const room = await pickRoom(db, serviceId, { start: startsAt, end: busyUntil });
+    if (room === "all taken") throw slotTaken();
 
     const created = await db.query<{ id: number }>(
       `INSERT INTO appointments
          (patient_id, specialist_id, service_id, starts_at, ends_at,
-          price_cents, deposit_cents, created_at, source, patient_note, status, hold_expires_at)
+          price_cents, deposit_cents, created_at, source, patient_note, busy_until, room_id,
+          status, hold_expires_at)
        SELECT $1, $2, id, $4, $4::timestamptz + make_interval(mins => duration_minutes),
-              price_cents, deposit_cents, $5, $8, $9,
+              price_cents, deposit_cents, $5, $8, $9, $10, $11,
               CASE WHEN held THEN 'awaiting_payment' ELSE 'confirmed' END::appointment_status,
               CASE WHEN held THEN $7::timestamptz END
        FROM services, LATERAL (SELECT $6::boolean AND deposit_cents > 0 AS held) AS deposit
@@ -151,31 +171,50 @@ export async function book(
         new Date(now.getTime() + PAYMENT_TIME),
         visitor ? "online" : "reception",
         booking.note?.trim() ?? "",
+        busyUntil,
+        room === "none needed" ? null : room.id,
       ],
     );
     const appointment = (await findAppointment(db, created.rows[0]!.id))!;
-    if (appointment.status === "confirmed") {
+    await noteChange(db, appointment.id, "booked", booking.by, now);
+    if (appointment.status === "confirmed" && !booking.quiet) {
       const email = bookingConfirmed(config, appointment);
       await queueEmail(db, { kind: "booking_confirmed", ...email }, now);
     }
     return appointment;
   }).catch((error) => {
-    if (isOverlap(error, "specialist_is_free")) throw slotTaken();
-    if (isOverlap(error, "patient_is_free")) {
-      // Someone who only knows a name and an email must not learn when that person is here.
-      if (visitor) {
-        throw new AppError(409, "patient_busy", {
+    throw explainOverlap(error, visitor !== null);
+  });
+}
+
+async function endOfBreak(db: Db, serviceId: number, startsAt: Date): Promise<Date> {
+  const service = await db.query<{ minutes: number }>(
+    "SELECT duration_minutes + break_minutes AS minutes FROM services WHERE id = $1",
+    [serviceId],
+  );
+  return new Date(startsAt.getTime() + service.rows[0]!.minutes * 60_000);
+}
+
+/** Turns "PostgreSQL refused an overlap" into words. Other errors stay as they are. */
+export function explainOverlap(error: unknown, toVisitor: boolean): unknown {
+  if (isOverlap(error, "specialist_is_free") || isOverlap(error, "room_is_free")) {
+    return slotTaken();
+  }
+  if (!isOverlap(error, "patient_is_free")) return error;
+  return new AppError(
+    409,
+    "patient_busy",
+    // Someone who only knows a name and an email must not learn when that person is here.
+    toVisitor
+      ? {
           en: "This time cannot be booked with these details. Choose another time or call us.",
           ro: "Ora nu poate fi rezervată cu aceste date. Alegeți altă oră sau sunați-ne.",
-        });
-      }
-      throw new AppError(409, "patient_busy", {
-        en: "The patient already has an appointment at this time.",
-        ro: "Pacientul are deja o programare la această oră.",
-      });
-    }
-    throw error;
-  });
+        }
+      : {
+          en: "The patient already has an appointment at this time.",
+          ro: "Pacientul are deja o programare la această oră.",
+        },
+  );
 }
 
 async function refuseTooMany(db: Db, email: string, now: Date) {
@@ -256,9 +295,9 @@ export async function cancel(
     // The conditions are part of the UPDATE, so two clicks at once cannot both succeed.
     const cancelled = await db.query(
       `UPDATE appointments
-       SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3, hold_expires_at = NULL
+       SET status = 'cancelled', cancelled_at = $2, hold_expires_at = NULL
        WHERE id = $1 AND status IN ('awaiting_payment', 'confirmed') AND starts_at > $2`,
-      [id, now, user?.id ?? null],
+      [id, now],
     );
     if (cancelled.rowCount === 0) {
       throw new AppError(409, "cannot_cancel", {
@@ -275,6 +314,7 @@ export async function cancel(
         [id],
       );
     }
+    await noteChange(db, id, "cancelled", user ?? "patient", now);
     const appointment = (await findAppointment(db, id))!;
     await queueEmail(
       db,
@@ -287,26 +327,31 @@ export async function cancel(
 
 /** After the start time, the specialist or the reception notes whether the patient came. */
 export async function recordOutcome(
-  db: Db,
+  pool: Pool,
   user: User,
   id: number,
   outcome: "completed" | "no_show",
   now: Date,
 ): Promise<Appointment> {
-  await findAppointmentFor(db, user, id);
-  // Both outcomes can replace each other, in case someone pressed the wrong button.
-  const updated = await db.query(
-    `UPDATE appointments SET status = $2
-     WHERE id = $1 AND status IN ('confirmed', 'completed', 'no_show') AND starts_at <= $3`,
-    [id, outcome, now],
-  );
-  if (updated.rowCount === 0) {
-    throw new AppError(409, "not_started", {
-      en: "Attendance is noted after the start time.",
-      ro: "Prezența se notează după ora de început.",
-    });
-  }
-  return (await findAppointment(db, id))!;
+  await findAppointmentFor(pool, user, id);
+  return inTransaction(pool, async (db) => {
+    // Both outcomes can replace each other, in case someone pressed the wrong button.
+    const updated = await db.query(
+      `UPDATE appointments SET status = $2
+       WHERE id = $1 AND status IN ('confirmed', 'completed', 'no_show')
+         AND status <> $2 AND starts_at <= $3`,
+      [id, outcome, now],
+    );
+    const appointment = (await findAppointment(db, id))!;
+    if (updated.rowCount === 1) await noteChange(db, id, outcome, user, now);
+    else if (appointment.status !== outcome) {
+      throw new AppError(409, "not_started", {
+        en: "Attendance is noted after the start time.",
+        ro: "Prezența se notează după ora de început.",
+      });
+    }
+    return appointment;
+  });
 }
 
 /** Appointments that start within a day. Skips those booked so late that a reminder is noise. */

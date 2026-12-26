@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { AppointmentView } from "../../../server/src/schemas.ts";
+import { CalendarLink } from "../components/CalendarLink.tsx";
 import { ListState } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { addDays, useFormat } from "../format.ts";
@@ -63,6 +64,7 @@ export function Agenda() {
       <ListState query={agenda} empty={kept.length === 0}>
         {t.agenda.empty}
       </ListState>
+      {me?.role === "specialist" && <CalendarLink />}
       {kept.length > 0 && <DayGrid columns={columns} isToday={date === today} />}
     </Page>
   );

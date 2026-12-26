@@ -4,6 +4,7 @@ import { queueEmail } from "../email/outbox.ts";
 import { bookingConfirmed, paidTooLate } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
 import { type Appointment, findAppointment } from "../scheduling/appointments.ts";
+import { noteChange } from "../scheduling/history.ts";
 import { PAYMENT_TIME } from "../scheduling/rules.ts";
 
 const MINUTE = 60_000;
@@ -87,6 +88,7 @@ export async function recordPayment({ pool, config, now }: Context, sessionId: s
     );
     if (paid.rowCount === 0) return; // This message was already handled.
 
+    await noteChange(db, id, "paid", "patient", now());
     const confirmed = await confirm(db, id, now());
     const appointment = (await findAppointment(db, id))!;
     if (confirmed) {
@@ -110,9 +112,8 @@ async function confirm(db: Db, id: number, now: Date): Promise<boolean> {
     );
     return updated.rowCount === 1;
   } catch (error) {
-    if (!isOverlap(error, "specialist_is_free") && !isOverlap(error, "patient_is_free")) {
-      throw error;
-    }
+    const taken = ["specialist_is_free", "patient_is_free", "room_is_free"];
+    if (!taken.some((rule) => isOverlap(error, rule))) throw error;
     await db.query("ROLLBACK TO SAVEPOINT before_confirm");
     return false;
   }
@@ -121,8 +122,11 @@ async function confirm(db: Db, id: number, now: Date): Promise<boolean> {
 /** Frees the times that were held for a deposit nobody paid. */
 export async function expireUnpaid(db: Db, now: Date) {
   await db.query(
-    `UPDATE appointments SET status = 'expired', hold_expires_at = NULL
-     WHERE status = 'awaiting_payment' AND hold_expires_at <= $1`,
+    `WITH expired AS (
+       UPDATE appointments SET status = 'expired', hold_expires_at = NULL
+       WHERE status = 'awaiting_payment' AND hold_expires_at <= $1 RETURNING id)
+     INSERT INTO appointment_changes (appointment_id, kind, actor, created_at)
+     SELECT id, 'expired', 'system', $1 FROM expired`,
     [now],
   );
 }

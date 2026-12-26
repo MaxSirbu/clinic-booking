@@ -6,6 +6,7 @@ import { AppointmentCard, stampOf } from "../components/AppointmentCard.tsx";
 import { Confirm } from "../components/Confirm.tsx";
 import { DepositNote } from "../components/DepositNote.tsx";
 import { Failure, ListState } from "../components/form.tsx";
+import { MoveAppointment } from "../components/MoveAppointment.tsx";
 import { Page } from "../components/Page.tsx";
 import { useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
@@ -80,6 +81,14 @@ function Details({ booking: a }: { booking: BookingView }) {
 
       <Failure error={pay.error ?? cancel.error} />
       <div className="actions">
+        {active && !started && (
+          <a className="button quiet" href={`/api/bookings/${a.key}/calendar.ics`} download>
+            {t.appointment.toCalendar}
+          </a>
+        )}
+        {active && early && (
+          <MoveAppointment appointment={a} path={`/bookings/${a.key}`} weeks={9} />
+        )}
         {active && !started && (
           <Confirm
             button={t.appointment.cancel}

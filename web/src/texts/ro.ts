@@ -19,6 +19,7 @@ export const ro: Texts = {
     agenda: "Agenda",
     specialists: "Specialiști",
     services: "Servicii",
+    waitingList: "Lista de așteptare",
     refunds: "Returnări",
     emails: "Emailuri",
     signIn: "Intrare angajați",
@@ -36,6 +37,7 @@ export const ro: Texts = {
   cancel: "Renunțați",
   add: "Adăugați",
   remove: "Ștergeți",
+  close: "Închideți",
   back: "Înapoi",
   next: "Înainte",
 
@@ -64,6 +66,8 @@ export const ro: Texts = {
     what: "Pentru ce veniți?",
     nothingOffered: "Clinica nu are încă servicii care se pot programa online.",
     who: "La cine?",
+    anyone: "Oricine",
+    anyoneWhy: "Vedeți toate orele libere, iar noi alegem pe cineva care poate atunci.",
     when: "Când?",
     deposit: (amount, hours) =>
       `Pentru confirmare se plătește un avans de ${amount}. Îl primiți înapoi dacă anulați cu cel puțin ${hours} de ore înainte.`,
@@ -109,6 +113,8 @@ export const ro: Texts = {
     patient: "Pacient",
     notGiven: "nu a lăsat",
     pay: (amount) => `Plătiți avansul de ${amount}`,
+    room: "Sala",
+    toCalendar: "Adăugați în calendar",
     came: "Pacientul a venit",
     didNotCome: "Nu a venit",
     cancel: "Anulați programarea",
@@ -154,6 +160,74 @@ export const ro: Texts = {
     forWhom: "Pagina este pentru angajații clinicii. Pacienții nu au nevoie de cont.",
     book: "Faceți o programare",
     forgot: "Ați uitat parola?",
+  },
+
+  move: {
+    button: "Mutați programarea",
+    title: "Alegeți altă oră",
+    now: (when) => `Acum: ${when}.`,
+    choose: "Alegeți o oră",
+    confirm: (when) => `Mutați pe ${when}`,
+  },
+
+  repeat: {
+    label: "Se repetă",
+    never: "O singură dată",
+    every: (weeks) => (weeks === 1 ? "În fiecare săptămână" : `La ${weeks} săptămâni`),
+    times: "Numărul de vizite",
+    done: (count) =>
+      count === 1 ? "O vizită programată" : `${count} ${count >= 20 ? "de " : ""}vizite programate`,
+    skipped: "În aceste zile ora era deja ocupată, așa că nu s-a programat nimic:",
+  },
+
+  waiting: {
+    question: "Nu vi se potrivește nicio oră?",
+    join: "Înscrieți-vă pe lista de așteptare",
+    title: "Lista de așteptare",
+    why: "Spuneți-ne când ați putea veni. Vă trimitem un email când se eliberează o oră.",
+    from: "De la",
+    to: "Până la",
+    consent: "Sunt de acord ca clinica să păstreze aceste date, ca să îmi scrie.",
+    joined: "Sunteți pe lista de așteptare",
+    joinedWhy: "Vă scriem când se eliberează o oră. O primește cine o rezervă primul.",
+    empty: "Nimeni nu așteaptă o oră liberă.",
+    waits: "Așteaptă",
+    told: "A primit email",
+  },
+
+  history: {
+    title: "Istoric",
+    patient: "pacient",
+    booked: "Programată",
+    paid: "Avans plătit",
+    moved: "Mutată",
+    cancelled: "Anulată",
+    expired: "Expirată, pentru că avansul nu a fost plătit",
+    completed: "Pacientul a venit",
+    no_show: "Pacientul nu a venit",
+    before: (when, who) => `Înainte: ${when}, ${who}`,
+  },
+
+  calendar: {
+    button: "Vedeți agenda în calendarul propriu",
+    title: "Agenda în calendarul dumneavoastră",
+    why: "Adăugați această adresă în Google Calendar, Outlook sau pe telefon, ca un calendar de pe internet. Arată orele și serviciile, fără numele pacienților.",
+    address: "Adresa",
+    secret:
+      "Oricine are această adresă vă poate vedea agenda. Dacă a ajuns la altcineva, faceți alta nouă.",
+    copy: "Copiați adresa",
+    copied: "Copiată",
+    reset: "Faceți o adresă nouă",
+  },
+
+  rooms: {
+    title: "Săli și aparate",
+    why: "Când un serviciu are nevoie de o sală, două programări nu primesc niciodată aceeași sală în același timp.",
+    add: "Adăugați o sală",
+    edit: "Modificați sala",
+    name: "Nume",
+    active: "Poate fi folosită",
+    closed: "Nu se folosește",
   },
 
   forgot: {
@@ -209,6 +283,8 @@ export const ro: Texts = {
     description: "Descriere",
     descriptionEn: "Descriere în engleză (opțional)",
     minutes: "Durata (minute)",
+    breakMinutes: "Pauză după (minute)",
+    rooms: "Are nevoie de una dintre săli",
     price: "Preț (lei)",
     depositLei: "Avans (lei)",
     active: "Se poate programa online",
