@@ -2,6 +2,7 @@ import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import type {
   AdminSpecialistView,
   AppointmentView,
+  BookingView,
   ClinicView,
   EmailView,
   ServiceView,
@@ -61,16 +62,17 @@ export function useAvailability(choice: {
   });
 }
 
-export const useMyAppointments = () =>
-  useQuery({
-    queryKey: ["appointments", "mine"],
-    queryFn: () => api<AppointmentView[]>("GET", "/my-appointments"),
-  });
-
 export const useAppointment = (id: string) =>
   useQuery({
     queryKey: ["appointments", id],
     queryFn: () => api<AppointmentView>("GET", `/appointments/${id}`),
+  });
+
+/** The patient's side of an appointment, opened with the key from the link. */
+export const useBooking = (key: string) =>
+  useQuery({
+    queryKey: ["bookings", key],
+    queryFn: () => api<BookingView>("GET", `/bookings/${key}`),
     // Stripe confirms a payment a few seconds after the patient returns to this page.
     refetchInterval: (query) => (query.state.data?.status === "awaiting_payment" ? 3_000 : false),
   });

@@ -16,7 +16,7 @@ export const en = {
     services: "Services",
     refunds: "Refunds",
     emails: "Emails",
-    signIn: "Sign in",
+    signIn: "Staff sign-in",
     signOut: "Sign out",
   },
 
@@ -63,7 +63,7 @@ export const en = {
     when: "When?",
     deposit: (amount: string, hours: number) =>
       `A deposit of ${amount} confirms the appointment. You get it back if you cancel at least ${hours} hours before.`,
-    signInAndConfirm: "Sign in and confirm",
+    forWhom: "For whom?",
     continueToPayment: "Continue to payment",
     confirm: "Confirm the appointment",
   },
@@ -83,8 +83,10 @@ export const en = {
   patient: {
     change: "Change",
     search: "Find the patient",
-    searchHint: "Name, email or phone. The patient needs an account.",
+    searchHint: "Name, email or phone.",
     nobody: "Nobody was found.",
+    add: "Add a new patient",
+    new: "New patient",
   },
 
   agenda: {
@@ -97,9 +99,11 @@ export const en = {
 
   appointment: {
     title: "Appointment",
+    yours: "Your appointment",
+    keepLink: "Keep this page's address: with it you can see or cancel the appointment.",
+    linkEmailed: "We sent it to your email too.",
     patient: "Patient",
-    phone: "Phone",
-    noPhone: "not given",
+    notGiven: "not given",
     pay: (amount: string) => `Pay the deposit of ${amount}`,
     came: "The patient came",
     didNotCome: "Did not come",
@@ -111,6 +115,7 @@ export const en = {
     depositLost: (hours: number) =>
       `The deposit is not returned, because there are less than ${hours} hours left.`,
     patientIsTold: "The patient will receive an email.",
+    callPatient: "The patient has no email, so please call them.",
     heldUntil: "The time is kept until",
     heldWhy: "The appointment is confirmed after the deposit is paid.",
     expired: "The deposit was not paid in time, so the time became free for others.",
@@ -119,26 +124,32 @@ export const en = {
     refunded: (amount: string) => `The deposit of ${amount} was returned.`,
   },
 
-  mine: {
-    empty: "You have no upcoming appointments.",
-    book: "Book an appointment",
-    history: "History",
+  contact: {
+    title: "Your details",
+    firstName: "First name",
+    lastName: "Last name",
+    phone: "Phone",
+    phoneHint: "So we can call you if something changes.",
+    phoneFormat: "Only digits, spaces, brackets and dashes, for example +373 60 000 000",
+    emailHint: "The confirmation and the link for cancelling are sent here.",
+    emailOptional: "Email (optional)",
+    note: "Message",
+    noteOptional: "Message for the clinic (optional)",
+    consent: "I agree that the clinic keeps these details for my appointment.",
+    demo: "This is a public demo, and anyone can see what is written here. Please do not use your real details.",
+  },
+
+  find: {
+    noEmails: "This website does not send emails yet, so the links cannot arrive.",
+    why: "Write the email you booked with. We will send you a link for each upcoming appointment, with which you can see or cancel it.",
+    submit: "Send me the links",
+    sentWhy: "If there are upcoming appointments with this email, their links are on the way.",
   },
 
   signIn: {
+    forWhom: "This page is for the people who work at the clinic. Patients need no account.",
+    book: "Book an appointment",
     forgot: "Forgot your password?",
-    firstTime: "Is this your first appointment?",
-    register: "Create an account",
-  },
-
-  register: {
-    title: "Create an account",
-    why: "You need an account to see and cancel your appointments.",
-    phone: "Phone (optional)",
-    phoneHint: "So we can call you if something changes.",
-    passwordHint: "At least 10 characters. A few random words are a good choice.",
-    submit: "Create the account",
-    haveAccount: "Already have an account?",
   },
 
   forgot: {

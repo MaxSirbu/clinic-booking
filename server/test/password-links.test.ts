@@ -32,26 +32,26 @@ async function tokenFromEmail(): Promise<string> {
 
 test("a forgotten password can be replaced once, which ends the old sessions", async () => {
   const oldSession = await signInAs(clinic, ana);
-  await forgot("Ana@example.com");
+  await forgot("Ana@clinic.test");
   const token = await tokenFromEmail();
 
   assert.equal((await choose(token)).statusCode, 204);
-  assert.equal((await login("ana@example.com")).statusCode, 200);
+  assert.equal((await login("ana@clinic.test")).statusCode, 200);
   assert.equal((await choose(token)).statusCode, 400);
   const me = await clinic.app.inject({ url: "/api/auth/me", headers: oldSession });
   assert.equal(me.json(), null);
 });
 
 test("the link stops working after an hour", async () => {
-  await forgot("ana@example.com");
+  await forgot("ana@clinic.test");
   const token = await tokenFromEmail();
   clinic.clock.now = new Date("2027-03-01T07:00:00Z");
   assert.equal((await choose(token)).statusCode, 400);
 });
 
 test("does not reveal whether an account exists", async () => {
-  const known = await forgot("ana@example.com");
-  const unknown = await forgot("nobody@example.com");
+  const known = await forgot("ana@clinic.test");
+  const unknown = await forgot("nobody@clinic.test");
   assert.equal(known.statusCode, 204);
   assert.equal(unknown.statusCode, 204);
   await runJobs(clinic.ctx);
@@ -59,7 +59,7 @@ test("does not reveal whether an account exists", async () => {
 });
 
 test("the link does not stay in the database after the email was sent", async () => {
-  await forgot("ana@example.com");
+  await forgot("ana@clinic.test");
   await runJobs(clinic.ctx);
   const emails = await clinic.pool.query("SELECT body FROM emails ORDER BY id DESC LIMIT 1");
   assert.equal(emails.rows[0].body, "");

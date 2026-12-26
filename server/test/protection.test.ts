@@ -28,6 +28,17 @@ test("stops password guessing after 10 tries in a minute", async () => {
   assert.equal(statuses.at(-1), 429);
 });
 
+test("one visitor cannot flood the agenda or somebody's mailbox", async () => {
+  for (const url of ["/api/bookings", "/api/bookings/find"]) {
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const answer = await clinic.app.inject({ method: "POST", url, payload: {} });
+      statuses.push(answer.statusCode);
+    }
+    assert.equal(statuses.at(-1), 429, url);
+  }
+});
+
 test("sends the browser a content security policy", async () => {
   const response = await clinic.app.inject("/api/health");
   assert.match(String(response.headers["content-security-policy"]), /default-src 'self'/);

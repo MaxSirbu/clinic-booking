@@ -12,11 +12,11 @@ import { Services } from "./pages/admin/Services.tsx";
 import { SpecialistPage } from "./pages/admin/SpecialistPage.tsx";
 import { Specialists } from "./pages/admin/Specialists.tsx";
 import { Booking } from "./pages/Booking.tsx";
+import { BookingPage } from "./pages/BookingPage.tsx";
 import { ChoosePassword } from "./pages/ChoosePassword.tsx";
 import { DemoPayment } from "./pages/DemoPayment.tsx";
+import { FindBookings } from "./pages/FindBookings.tsx";
 import { ForgotPassword } from "./pages/ForgotPassword.tsx";
-import { MyAppointments } from "./pages/MyAppointments.tsx";
-import { Register } from "./pages/Register.tsx";
 import { SignIn, type WayBack } from "./pages/SignIn.tsx";
 import { useMe } from "./queries.ts";
 
@@ -55,17 +55,11 @@ export function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<Booking />} />
         <Route path="/sign-in" element={<SignIn />} />
-        <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/new-password" element={<ChoosePassword />} />
-        <Route
-          path="/appointments"
-          element={
-            <Only roles={["patient"]}>
-              <MyAppointments />
-            </Only>
-          }
-        />
+        <Route path="/my-appointments" element={<FindBookings />} />
+        <Route path="/appointment/:key" element={<BookingPage />} />
+        <Route path="/demo-payment/:sessionId" element={<DemoPayment />} />
         <Route
           path="/appointments/:id"
           element={
@@ -75,17 +69,9 @@ export function App() {
           }
         />
         <Route
-          path="/demo-payment/:sessionId"
-          element={
-            <Only roles={["patient"]}>
-              <DemoPayment />
-            </Only>
-          }
-        />
-        <Route
           path="/agenda"
           element={
-            <Only roles={["specialist", "admin"]}>
+            <Only>
               <Agenda />
             </Only>
           }

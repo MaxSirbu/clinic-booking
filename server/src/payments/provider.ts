@@ -7,9 +7,11 @@ import type { Language } from "../schemas.ts";
 
 export type Checkout = {
   appointmentId: number;
+  /** For the link back to the appointment. */
+  key: string;
   amountCents: number;
   currency: string;
-  email: string;
+  email: string | null;
   language: Language;
   expiresAt: Date;
 };
@@ -48,12 +50,13 @@ function stripeProvider(config: Config): PaymentProvider {
   const stripe = new Stripe(config.stripeSecretKey);
   return {
     demo: false,
-    async createCheckout({ appointmentId, amountCents, currency, email, language, expiresAt }) {
-      const back = `${config.appUrl}/appointments/${appointmentId}`;
+    async createCheckout(checkout) {
+      const { appointmentId, key, amountCents, currency, email, language, expiresAt } = checkout;
+      const back = `${config.appUrl}/appointment/${key}`;
       const session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
-          customer_email: email,
+          customer_email: email ?? undefined,
           locale: language,
           client_reference_id: String(appointmentId),
           line_items: [

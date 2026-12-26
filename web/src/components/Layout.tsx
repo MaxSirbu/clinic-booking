@@ -7,12 +7,15 @@ import { chooseLanguage, useLanguage } from "../language.ts";
 import { meQuery, useClinic, useMe } from "../queries.ts";
 
 const LINKS = {
-  visitor: [["/", "newAppointment"]],
-  patient: [
+  visitor: [
     ["/", "newAppointment"],
-    ["/appointments", "myAppointments"],
+    ["/my-appointments", "myAppointments"],
   ],
   specialist: [["/agenda", "myAgenda"]],
+  reception: [
+    ["/agenda", "agenda"],
+    ["/", "newAppointment"],
+  ],
   admin: [
     ["/agenda", "agenda"],
     ["/", "newAppointment"],
@@ -86,7 +89,7 @@ export function Layout() {
 function LanguageButton({ signedIn }: { signedIn: boolean }) {
   const { language } = useLanguage();
   const other = language === "en" ? "ro" : "en";
-  // Emails follow the choice too, so the server has to know it.
+  // The emails to colleagues follow the choice too, so the server has to know it.
   const save = useMutation({
     mutationFn: (language: Language) => api("PUT", "/auth/language", { language }),
   });

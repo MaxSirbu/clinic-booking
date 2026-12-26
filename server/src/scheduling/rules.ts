@@ -10,5 +10,7 @@ export const MIN_NOTICE = 60 * MINUTE;
 export const BOOKING_WINDOW = 60 * DAY;
 /** How long a time is held while the patient pays the deposit. */
 export const PAYMENT_TIME = 35 * MINUTE;
+/** Upcoming online appointments for one email. Without accounts, this keeps the agenda free. */
+export const MAX_UPCOMING = 10;
 /** A patient who cancels at least this early gets the deposit back. */
 export const FREE_CANCELLATION = 24 * HOUR;

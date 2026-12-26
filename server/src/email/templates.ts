@@ -2,7 +2,7 @@ import type { Config } from "../config.ts";
 import type { Text } from "../language.ts";
 import type { Appointment } from "../scheduling/appointments.ts";
 import type { Language } from "../schemas.ts";
-import type { Email } from "./outbox.ts";
+import type { MaybeEmail } from "./outbox.ts";
 
 /** "marți, 2 martie 2027, ora 10:00", in the clinic's time zone. */
 function when(config: Config, startsAt: string): Text {
@@ -19,20 +19,22 @@ function when(config: Config, startsAt: string): Text {
 
 const hello = (name: string): Text => ({ en: `Hello ${name},`, ro: `Bună ziua, ${name},` });
 
-// Emails can be read by others, so they never name the service. It is shown only in the account.
+const linkOf = (config: Config, a: Appointment) => `${config.appUrl}/appointment/${a.key}`;
+
+// Emails can be read by others, so they never name the service. It is shown only behind the link.
 function message(config: Config, appointment: Appointment, subject: Text, lines: Text[]) {
   const language = appointment.patientLanguage ?? config.language;
-  const details = `${config.appUrl}/appointments`;
+  const link = linkOf(config, appointment);
   return {
     to: appointment.patientEmail,
     subject: subject[language],
     body: [
       hello(appointment.patientName)[language],
       ...lines.map((line) => line[language]),
-      { en: `Details: ${details}`, ro: `Detalii: ${details}` }[language],
+      { en: `Your appointment: ${link}`, ro: `Programarea dumneavoastră: ${link}` }[language],
       config.clinicName,
     ].join("\n\n"),
-  } satisfies Email;
+  } satisfies MaybeEmail;
 }
 
 const where = (a: Appointment): Text[] =>
@@ -47,8 +49,8 @@ export function bookingConfirmed(config: Config, a: Appointment) {
     },
     ...where(a),
     {
-      en: "If you can no longer come, please cancel from your account.",
-      ro: "Dacă nu mai puteți ajunge, anulați din contul dumneavoastră.",
+      en: "If you can no longer come, please cancel with the link below. It is only for you.",
+      ro: "Dacă nu mai puteți ajunge, anulați cu linkul de mai jos. Este doar pentru dumneavoastră.",
     },
   ]);
 }
@@ -112,6 +114,24 @@ export function paidTooLate(config: Config, a: Appointment) {
       ro: "Avansul vă va fi returnat. Puteți alege altă oră pe site.",
     },
   ]);
+}
+
+/** For someone who lost the links. Families share an email, so every line has a name. */
+export function yourBookings(config: Config, appointments: Appointment[], language: Language) {
+  const lines = appointments.map((a) =>
+    [`${a.patientName}: ${when(config, a.startsAt)[language]}`, linkOf(config, a)].join("\n"),
+  );
+  return {
+    to: appointments[0]!.patientEmail,
+    subject: { en: "Your appointments", ro: "Programările dumneavoastră" }[language],
+    body: [
+      { en: "These are your upcoming appointments:", ro: "Acestea sunt programările viitoare:" }[
+        language
+      ],
+      ...lines,
+      config.clinicName,
+    ].join("\n\n"),
+  } satisfies MaybeEmail;
 }
 
 const PASSWORD_EMAILS = {

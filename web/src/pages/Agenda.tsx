@@ -23,7 +23,7 @@ export function Agenda() {
   const columns = [...bySpecialist].sort(([a], [b]) => a.localeCompare(b, "ro"));
 
   return (
-    <Page title={me?.role === "admin" ? t.menu.agenda : t.menu.myAgenda}>
+    <Page title={me?.role === "specialist" ? t.menu.myAgenda : t.menu.agenda}>
       <div className="agenda-head">
         <p aria-live="polite">
           {format.date(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}

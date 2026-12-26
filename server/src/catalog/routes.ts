@@ -4,7 +4,7 @@ import { FREE_CANCELLATION } from "../scheduling/rules.ts";
 import { ClinicView, ServiceView, SpecialistView } from "../schemas.ts";
 import { listServices, listSpecialists } from "./queries.ts";
 
-export function catalogRoutes(app: App, { config, pool, payments }: Context) {
+export function catalogRoutes(app: App, { config, pool, payments, mailer }: Context) {
   app.get(
     "/api/clinic",
     {
@@ -23,6 +23,8 @@ export function catalogRoutes(app: App, { config, pool, payments }: Context) {
       currency: config.currency,
       depositsOnline: payments !== null,
       freeCancellationHours: FREE_CANCELLATION / (60 * 60_000),
+      sendsEmails: mailer !== null,
+      demo: config.demo,
     }),
   );
 

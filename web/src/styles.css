@@ -216,7 +216,8 @@ form {
   font-weight: 650;
 }
 input:not([type="radio"], [type="checkbox"]),
-textarea {
+textarea,
+select {
   width: 100%;
   min-height: 2.9rem;
   padding: 0.5rem 0.75rem;
@@ -335,6 +336,12 @@ input[type="radio"] {
 }
 
 /* Booking */
+.details {
+  margin-top: 2.5rem;
+}
+.details .check {
+  align-items: baseline;
+}
 .booking {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 23rem;

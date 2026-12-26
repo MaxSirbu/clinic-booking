@@ -21,7 +21,7 @@ export const ro: Texts = {
     services: "Servicii",
     refunds: "Returnări",
     emails: "Emailuri",
-    signIn: "Intrați în cont",
+    signIn: "Intrare angajați",
     signOut: "Ieșiți",
   },
 
@@ -67,7 +67,7 @@ export const ro: Texts = {
     when: "Când?",
     deposit: (amount, hours) =>
       `Pentru confirmare se plătește un avans de ${amount}. Îl primiți înapoi dacă anulați cu cel puțin ${hours} de ore înainte.`,
-    signInAndConfirm: "Intrați în cont și confirmați",
+    forWhom: "Pentru cine?",
     continueToPayment: "Continuați la plată",
     confirm: "Confirmați programarea",
   },
@@ -87,8 +87,10 @@ export const ro: Texts = {
   patient: {
     change: "Schimbați",
     search: "Căutați pacientul",
-    searchHint: "Nume, email sau telefon. Pacientul are nevoie de un cont.",
+    searchHint: "Nume, email sau telefon.",
     nobody: "Nu am găsit pe nimeni.",
+    add: "Adăugați un pacient nou",
+    new: "Pacient nou",
   },
 
   agenda: {
@@ -101,9 +103,11 @@ export const ro: Texts = {
 
   appointment: {
     title: "Programare",
+    yours: "Programarea dumneavoastră",
+    keepLink: "Păstrați adresa acestei pagini: cu ea puteți vedea sau anula programarea.",
+    linkEmailed: "V-am trimis-o și pe email.",
     patient: "Pacient",
-    phone: "Telefon",
-    noPhone: "nu a lăsat",
+    notGiven: "nu a lăsat",
     pay: (amount) => `Plătiți avansul de ${amount}`,
     came: "Pacientul a venit",
     didNotCome: "Nu a venit",
@@ -115,6 +119,7 @@ export const ro: Texts = {
     depositLost: (hours) =>
       `Avansul nu se returnează, pentru că mai sunt mai puțin de ${hours} de ore.`,
     patientIsTold: "Pacientul va primi un email.",
+    callPatient: "Pacientul nu are email, așa că sunați-l.",
     heldUntil: "Ora este păstrată până la",
     heldWhy: "Programarea se confirmă după plata avansului.",
     expired: "Avansul nu a fost plătit la timp, așa că ora a devenit liberă pentru alții.",
@@ -123,26 +128,32 @@ export const ro: Texts = {
     refunded: (amount) => `Avansul de ${amount} a fost returnat.`,
   },
 
-  mine: {
-    empty: "Nu aveți nicio programare în viitor.",
-    book: "Faceți o programare",
-    history: "Istoric",
+  contact: {
+    title: "Datele dumneavoastră",
+    firstName: "Prenume",
+    lastName: "Nume",
+    phone: "Telefon",
+    phoneHint: "Ca să vă putem suna dacă se schimbă ceva.",
+    phoneFormat: "Doar cifre, spații, paranteze și cratime, de exemplu +373 60 000 000",
+    emailHint: "Aici trimitem confirmarea și linkul pentru anulare.",
+    emailOptional: "Email (opțional)",
+    note: "Mesaj",
+    noteOptional: "Mesaj pentru clinică (opțional)",
+    consent: "Sunt de acord ca clinica să păstreze aceste date pentru programarea mea.",
+    demo: "Acesta este un demo public și oricine poate vedea ce se scrie aici. Vă rugăm să nu folosiți date reale.",
+  },
+
+  find: {
+    noEmails: "Site-ul nu trimite încă emailuri, așa că linkurile nu pot ajunge.",
+    why: "Scrieți emailul cu care v-ați programat. Vă trimitem câte un link pentru fiecare programare viitoare, cu care o puteți vedea sau anula.",
+    submit: "Trimiteți-mi linkurile",
+    sentWhy: "Dacă există programări viitoare cu acest email, linkurile lor sunt pe drum.",
   },
 
   signIn: {
+    forWhom: "Pagina este pentru angajații clinicii. Pacienții nu au nevoie de cont.",
+    book: "Faceți o programare",
     forgot: "Ați uitat parola?",
-    firstTime: "Sunteți la prima programare?",
-    register: "Creați un cont",
-  },
-
-  register: {
-    title: "Creați un cont",
-    why: "Aveți nevoie de cont ca să vedeți și să anulați programările.",
-    phone: "Telefon (opțional)",
-    phoneHint: "Ca să vă putem suna dacă se schimbă ceva.",
-    passwordHint: "Cel puțin 10 caractere. Câteva cuvinte la întâmplare sunt o alegere bună.",
-    submit: "Creați contul",
-    haveAccount: "Aveți deja cont?",
   },
 
   forgot: {

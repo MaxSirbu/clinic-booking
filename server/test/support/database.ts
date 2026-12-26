@@ -12,16 +12,31 @@ async function onServer(sql: string) {
   await client.end();
 }
 
-/** Each test file gets its own empty database, so files can run at the same time. */
-export async function createTestDatabase() {
-  if (!SERVER_URL) throw new Error("Run the tests with `npm test`, which starts PostgreSQL.");
+const TEMPLATE = "test_template";
 
-  const name = `test_${randomBytes(6).toString("hex")}`;
-  await onServer(`CREATE DATABASE ${name}`);
+function connectTo(name: string) {
+  if (!SERVER_URL) throw new Error("Run the tests with `npm test`, which starts PostgreSQL.");
   const url = new URL(SERVER_URL);
   url.pathname = `/${name}`;
-  const pool = createPool(url.href);
+  return createPool(url.href);
+}
+
+/** Runs once before all tests. Copying a ready database is much faster than migrating each one. */
+export async function prepareTemplate() {
+  await onServer(`DROP DATABASE IF EXISTS ${TEMPLATE} WITH (FORCE)`);
+  await onServer(`CREATE DATABASE ${TEMPLATE}`);
+  const pool = connectTo(TEMPLATE);
   await migrate(pool);
+  await pool.end();
+}
+
+/** Each test file gets its own empty database, so files can run at the same time. */
+export async function createTestDatabase(lastMigration?: string) {
+  const name = `test_${randomBytes(6).toString("hex")}`;
+  const start = lastMigration ? "template0" : TEMPLATE;
+  await onServer(`CREATE DATABASE ${name} TEMPLATE ${start} STRATEGY FILE_COPY`);
+  const pool = connectTo(name);
+  if (lastMigration) await migrate(pool, lastMigration);
 
   return {
     pool,

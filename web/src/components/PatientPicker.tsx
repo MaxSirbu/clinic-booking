@@ -1,20 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import type { PatientView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { useLanguage } from "../language.ts";
-import { Failure, Field } from "./form.tsx";
+import { Failure, Field, onSubmit } from "./form.tsx";
+import { Modal } from "./Modal.tsx";
+import { PatientFields, readPatient } from "./PatientFields.tsx";
 
-/** For the reception: finds the patient the appointment is for. */
+/** For the reception: finds the patient the appointment is for, or adds a new one. */
 export function PatientPicker(props: {
   value: PatientView | null;
   onChange: (patient: PatientView | null) => void;
 }) {
   const { t } = useLanguage();
   const [typed, setTyped] = useState("");
+  const [adding, setAdding] = useState(false);
   const search = useDeferredValue(typed.trim());
   const { data, error } = useQuery({
-    queryKey: ["admin", "patients", search],
+    queryKey: ["patients", "search", search],
     queryFn: () =>
       api<PatientView[]>("GET", `/admin/patients?search=${encodeURIComponent(search)}`),
     enabled: search.length >= 2 && !props.value,
@@ -24,7 +27,7 @@ export function PatientPicker(props: {
   if (props.value) {
     return (
       <p>
-        <strong>{props.value.name}</strong>, {props.value.email}{" "}
+        <strong>{props.value.name}</strong>, {props.value.phone ?? props.value.email}{" "}
         <button type="button" className="link" onClick={() => props.onChange(null)}>
           {t.patient.change}
         </button>
@@ -48,11 +51,57 @@ export function PatientPicker(props: {
             <li key={patient.id}>
               <button type="button" className="option" onClick={() => props.onChange(patient)}>
                 <strong>{patient.name}</strong>
-                <span>{patient.email}</span>
+                <span>{[patient.phone, patient.email].filter(Boolean).join(", ")}</span>
               </button>
             </li>
           ))}
       </ul>
+      <p>
+        <button type="button" className="link" onClick={() => setAdding(true)}>
+          {t.patient.add}
+        </button>
+      </p>
+      {adding && (
+        <NewPatient
+          onClose={() => setAdding(false)}
+          onAdded={(patient) => {
+            setAdding(false);
+            props.onChange(patient);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+export function NewPatient(props: {
+  onClose: () => void;
+  onAdded: (patient: PatientView) => void;
+}) {
+  const { t } = useLanguage();
+  const add = useMutation({
+    mutationFn: async (form: FormData) => {
+      const patient = readPatient(form);
+      const email = patient.email || null;
+      const { id } = await api<{ id: number }>("POST", "/admin/patients", { ...patient, email });
+      return { id, name: `${patient.firstName} ${patient.lastName}`, email, phone: patient.phone };
+    },
+    onSuccess: props.onAdded,
+  });
+  return (
+    <Modal title={t.patient.new} onClose={props.onClose}>
+      <form onSubmit={onSubmit(add.mutate)}>
+        <PatientFields emailOptional />
+        <Failure error={add.error} />
+        <div className="actions">
+          <button type="submit" className="button" disabled={add.isPending}>
+            {t.add}
+          </button>
+          <button type="button" className="button quiet" onClick={props.onClose}>
+            {t.cancel}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

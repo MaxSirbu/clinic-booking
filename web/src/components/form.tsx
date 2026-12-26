@@ -1,7 +1,16 @@
-import { type FormEvent, type InputHTMLAttributes, type ReactNode, useId } from "react";
+import {
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+  useId,
+} from "react";
 import { useLanguage } from "../language.ts";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string };
+type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string };
+type ChoiceProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string };
 
 export function Field({ label, hint, ...input }: FieldProps) {
   const id = useId();
@@ -14,6 +23,26 @@ export function Field({ label, hint, ...input }: FieldProps) {
           {hint}
         </p>
       )}
+    </div>
+  );
+}
+
+export function Area({ label, ...area }: AreaProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <textarea id={id} rows={3} {...area} />
+    </div>
+  );
+}
+
+export function Choice({ label, ...select }: ChoiceProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} {...select} />
     </div>
   );
 }

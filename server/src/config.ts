@@ -5,6 +5,8 @@ type PaymentMode = "off" | "demo" | "stripe";
 
 export type Config = {
   production: boolean;
+  /** A public demo: its accounts are known to everyone. */
+  demo: boolean;
   host: string;
   port: number;
   databaseUrl: string;
@@ -57,6 +59,7 @@ export function loadConfig(env: Env = process.env): Config {
 
   return {
     production: env.NODE_ENV === "production",
+    demo: env.ALLOW_DEMO_DATA === "yes",
     host: env.HOST ?? "127.0.0.1",
     port,
     databaseUrl: env.DATABASE_URL ?? "postgres://clinic:clinic@127.0.0.1:54329/clinic",

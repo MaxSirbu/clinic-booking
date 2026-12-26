@@ -1,0 +1,117 @@
+import { Type } from "typebox";
+import type { App, Context } from "../app.ts";
+import { queueEmail } from "../email/outbox.ts";
+import { yourBookings } from "../email/templates.ts";
+import { startPayment } from "../payments/payments.ts";
+import { sensitive } from "../protection.ts";
+import { BookingView, Email, Id, Instant, PatientDetails } from "../schemas.ts";
+import { book, cancel, findAppointmentByKey, listUpcoming } from "./appointments.ts";
+
+const KeyParams = Type.Object({ key: Type.String({ format: "uuid" }) });
+const tags = ["Booking"];
+
+/** What a patient can do. Nobody signs in here: the key in the address is the proof. */
+export function bookingRoutes(app: App, ctx: Context) {
+  const { config, pool, payments, now } = ctx;
+
+  app.post(
+    "/api/bookings",
+    {
+      config: sensitive,
+      schema: {
+        tags,
+        summary: "Book an appointment, without an account",
+        body: Type.Object({
+          serviceId: Id,
+          specialistId: Id,
+          startsAt: Instant,
+          patient: PatientDetails,
+          note: Type.Optional(Type.String({ maxLength: 500 })),
+          consent: Type.Literal(true, { description: "Agrees that the clinic keeps the details" }),
+        }),
+        response: { 201: BookingView },
+      },
+    },
+    async (request, reply) => {
+      const { patient, ...booking } = request.body;
+      const appointment = await book(
+        pool,
+        {
+          ...booking,
+          patient: { ...patient, language: request.language },
+          askDeposit: payments !== null,
+        },
+        config,
+        now(),
+      );
+      return reply.code(201).send(appointment);
+    },
+  );
+
+  app.post(
+    "/api/bookings/find",
+    {
+      config: sensitive,
+      schema: {
+        tags,
+        summary: "Email the links of the upcoming appointments",
+        description: "Answers the same whether or not there are any.",
+        body: Type.Object({ email: Email }),
+        response: { 204: Type.Null() },
+      },
+    },
+    async (request, reply) => {
+      const upcoming = await listUpcoming(pool, request.body.email, now());
+      if (upcoming.length > 0) {
+        const email = yourBookings(config, upcoming, request.language);
+        await queueEmail(pool, { kind: "find_bookings", ...email }, now());
+      }
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    "/api/bookings/:key",
+    {
+      schema: {
+        tags,
+        summary: "The appointment behind a link",
+        params: KeyParams,
+        response: { 200: BookingView },
+      },
+    },
+    (request) => findAppointmentByKey(pool, request.params.key),
+  );
+
+  app.post(
+    "/api/bookings/:key/cancel",
+    {
+      schema: {
+        tags,
+        summary: "Cancel an appointment that has not started",
+        params: KeyParams,
+        response: { 200: BookingView },
+      },
+    },
+    async (request) => {
+      const appointment = await findAppointmentByKey(pool, request.params.key);
+      return cancel(pool, appointment, null, config, now());
+    },
+  );
+
+  app.post(
+    "/api/bookings/:key/pay",
+    {
+      schema: {
+        tags,
+        summary: "Get the page where the deposit is paid",
+        params: KeyParams,
+        response: { 200: Type.Object({ url: Type.String() }) },
+      },
+    },
+    async (request) => {
+      const appointment = await findAppointmentByKey(pool, request.params.key);
+      return { url: await startPayment(ctx, appointment) };
+    },
+  );
+}

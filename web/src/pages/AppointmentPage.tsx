@@ -2,13 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import type { AppointmentView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
-import { AppointmentCard } from "../components/AppointmentCard.tsx";
+import { AppointmentCard, stampOf } from "../components/AppointmentCard.tsx";
 import { Confirm } from "../components/Confirm.tsx";
+import { DepositNote } from "../components/DepositNote.tsx";
 import { Failure, ListState } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
-import { useAppointment, useClinic, useMe } from "../queries.ts";
+import { useAppointment } from "../queries.ts";
 
 export function AppointmentPage() {
   const { t } = useLanguage();
@@ -24,15 +25,11 @@ export function AppointmentPage() {
 }
 
 function Details({ appointment: a }: { appointment: AppointmentView }) {
-  const clinic = useClinic();
-  const me = useMe();
   const { t, pick } = useLanguage();
   const format = useFormat();
   const queryClient = useQueryClient();
-  const isPatient = me?.id === a.patientId;
   const started = Date.parse(a.startsAt) <= Date.now();
   const active = a.status === "confirmed" || a.status === "awaiting_payment";
-  const early = Date.parse(a.startsAt) - Date.now() >= clinic.freeCancellationHours * 3_600_000;
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["appointments"] });
@@ -47,24 +44,17 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
       api("POST", `/appointments/${a.id}/outcome`, { outcome }),
     onSettled: refresh,
   });
-  const pay = useMutation({
-    mutationFn: () => api<{ url: string }>("POST", `/appointments/${a.id}/pay`),
-    onSuccess: (page) => window.location.assign(page.url),
-  });
 
   const lines = [
+    { label: t.appointment.patient, value: a.patientName },
+    { label: t.contact.phone, value: a.patientPhone ?? t.appointment.notGiven },
+    { label: t.email, value: a.patientEmail ?? t.appointment.notGiven },
+    ...(a.patientNote ? [{ label: t.contact.note, value: a.patientNote }] : []),
     { label: t.service, value: pick(a.serviceName, a.serviceNameEn) },
     { label: t.specialist, value: a.specialistName },
     ...(a.address ? [{ label: t.address, value: a.address }] : []),
     { label: t.price, value: format.money(a.priceCents) },
   ];
-  if (!isPatient) {
-    lines.unshift({ label: t.appointment.patient, value: a.patientName });
-    lines.push(
-      { label: t.appointment.phone, value: a.patientPhone ?? t.appointment.noPhone },
-      { label: t.email, value: a.patientEmail },
-    );
-  }
 
   return (
     <>
@@ -72,27 +62,14 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
         day={format.day(a.startsAt)}
         hours={`${format.time(a.startsAt)} – ${format.time(a.endsAt)}`}
         lines={lines}
-        stamp={{
-          text: t.status[a.status],
-          bad: a.status === "cancelled" || a.status === "expired" || a.status === "no_show",
-        }}
+        stamp={stampOf(a.status, t.status)}
       >
         <DepositNote appointment={a} />
-        {isPatient && a.status === "awaiting_payment" && (
-          <button
-            type="button"
-            className="button"
-            disabled={pay.isPending}
-            onClick={() => pay.mutate()}
-          >
-            {t.appointment.pay(format.money(a.depositCents))}
-          </button>
-        )}
       </AppointmentCard>
 
-      <Failure error={pay.error ?? cancel.error ?? record.error} />
+      <Failure error={cancel.error ?? record.error} />
       <div className="actions">
-        {!isPatient && started && ["confirmed", "completed", "no_show"].includes(a.status) && (
+        {started && ["confirmed", "completed", "no_show"].includes(a.status) && (
           <>
             <button
               type="button"
@@ -121,38 +98,11 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
             disabled={cancel.isPending}
             onYes={() => cancel.mutate()}
           >
-            {a.paymentStatus === "paid" && (
-              <p>
-                {!isPatient || early
-                  ? t.appointment.depositBack
-                  : t.appointment.depositLost(clinic.freeCancellationHours)}
-              </p>
-            )}
-            {!isPatient && <p>{t.appointment.patientIsTold}</p>}
+            {a.paymentStatus === "paid" && <p>{t.appointment.depositBack}</p>}
+            <p>{a.patientEmail ? t.appointment.patientIsTold : t.appointment.callPatient}</p>
           </Confirm>
         )}
       </div>
     </>
   );
-}
-
-function DepositNote({ appointment: a }: { appointment: AppointmentView }) {
-  const { appointment: t } = useLanguage().t;
-  const format = useFormat();
-  const deposit = format.money(a.depositCents);
-
-  if (a.status === "awaiting_payment" && a.holdExpiresAt) {
-    return (
-      <p>
-        {t.heldUntil} <strong>{format.time(a.holdExpiresAt)}</strong>. {t.heldWhy}
-      </p>
-    );
-  }
-  if (a.status === "expired" && a.paymentStatus !== "refund_due") {
-    return <p>{t.expired}</p>;
-  }
-  if (a.paymentStatus === "paid") return <p>{t.paid(deposit)}</p>;
-  if (a.paymentStatus === "refund_due") return <p>{t.refundDue(deposit)}</p>;
-  if (a.paymentStatus === "refunded") return <p>{t.refunded(deposit)}</p>;
-  return null;
 }

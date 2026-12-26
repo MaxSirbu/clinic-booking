@@ -2,15 +2,14 @@ import type { FastifyReply } from "fastify";
 import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { inTransaction } from "../db/pool.ts";
-import { AppError, isUniqueViolation } from "../errors.ts";
+import { AppError } from "../errors.ts";
 import { sensitive } from "../protection.ts";
-import { Language, UserView } from "../schemas.ts";
+import { Email, Language, UserView } from "../schemas.ts";
 import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
 import { choosePasswordWithLink, sendPasswordLink } from "./password-links.ts";
-import { hashPassword, passwordMatches } from "./passwords.ts";
+import { passwordMatches } from "./passwords.ts";
 import { createSession, deleteSession, SESSION_DAYS, type User } from "./sessions.ts";
 
-const Email = Type.String({ format: "email", maxLength: 254 });
 const Password = Type.String({ minLength: 10, maxLength: 200 });
 
 export function authRoutes(app: App, { config, pool, now }: Context) {
@@ -27,51 +26,6 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
   // Emails are written long after the visit, so the language is kept with the account.
   const saveLanguage = (userId: number, language: Language) =>
     pool.query("UPDATE users SET language = $2 WHERE id = $1", [userId, language]);
-
-  app.post(
-    "/api/auth/register",
-    {
-      config: sensitive,
-      schema: {
-        tags: ["Account"],
-        summary: "Create a patient account and sign in",
-        body: Type.Object({
-          email: Email,
-          password: Password,
-          fullName: Type.String({ minLength: 2, maxLength: 100, pattern: "\\S" }),
-          phone: Type.Optional(Type.String({ pattern: "^\\+?[0-9 ]{6,20}$" })),
-        }),
-        response: { 201: UserView },
-      },
-    },
-    async (request, reply) => {
-      const { email, password, fullName, phone } = request.body;
-      const passwordHash = await hashPassword(password);
-
-      const { user, token } = await inTransaction(pool, async (db) => {
-        // The role is never taken from the request: everyone who registers is a patient.
-        const created = await db.query<User>(
-          `INSERT INTO users (email, password_hash, full_name, phone, language)
-           VALUES ($1, $2, $3, $4, $5)
-           RETURNING id, email, full_name AS "fullName", role`,
-          [email.trim(), passwordHash, fullName.trim(), phone ?? null, request.language],
-        );
-        const user = created.rows[0]!;
-        return { user, token: await createSession(db, user.id, now()) };
-      }).catch((error) => {
-        if (isUniqueViolation(error, "users_email_unique")) {
-          throw new AppError(409, "email_taken", {
-            en: "There is already an account with this email.",
-            ro: "Există deja un cont cu acest email.",
-          });
-        }
-        throw error;
-      });
-
-      remember(reply, token);
-      return reply.code(201).send(user);
-    },
-  );
 
   app.post(
     "/api/auth/login",

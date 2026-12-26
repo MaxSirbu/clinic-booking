@@ -8,6 +8,26 @@ export const LocalDate = Type.String({ format: "date" });
 
 export const Language = Type.Union([Type.Literal("en"), Type.Literal("ro")]);
 
+export const Email = Type.String({ format: "email", maxLength: 254 });
+export const Phone = Type.String({ pattern: "^\\+?[0-9][0-9 ()-]{4,18}[0-9]$" });
+const PersonName = Type.String({ minLength: 1, maxLength: 60, pattern: "\\S" });
+
+/** For the reception. Someone who calls may have no email. */
+export const PatientInput = Type.Object({
+  firstName: PersonName,
+  lastName: PersonName,
+  email: Type.Union([Email, Type.Null()]),
+  phone: Phone,
+});
+
+/** What a patient writes when booking. There is no account behind it. */
+export const PatientDetails = Type.Object({
+  firstName: PersonName,
+  lastName: PersonName,
+  email: Email,
+  phone: Phone,
+});
+
 // The clinic writes its texts once. The English versions are optional, and empty when missing.
 export const ServiceView = Type.Object({
   id: Id,
@@ -33,8 +53,10 @@ export const SpecialistView = Type.Object({
   serviceIds: Type.Array(Id),
 });
 
-export const AppointmentView = Type.Object({
-  id: Id,
+// What the patient sees with the link from the email. Their own email and phone are left out,
+// because links get forwarded.
+export const BookingView = Type.Object({
+  key: Type.String({ format: "uuid" }),
   startsAt: Instant,
   endsAt: Instant,
   status: Type.Union([
@@ -57,12 +79,21 @@ export const AppointmentView = Type.Object({
   ]),
   serviceName: Type.String(),
   serviceNameEn: Type.String(),
-  specialistId: Id,
   specialistName: Type.String(),
   address: Type.String(),
-  patientId: Id,
   patientName: Type.String(),
-  patientEmail: Type.String(),
+  patientNote: Type.String(),
+});
+
+/** The same appointment, for the people who work at the clinic. */
+export const AppointmentView = Type.Object({
+  ...BookingView.properties,
+  id: Id,
+  source: Type.Union([Type.Literal("online"), Type.Literal("reception")]),
+  serviceId: Id,
+  specialistId: Id,
+  patientId: Id,
+  patientEmail: Type.Union([Type.String(), Type.Null()]),
   patientPhone: Type.Union([Type.String(), Type.Null()]),
 });
 
@@ -70,7 +101,7 @@ export const UserView = Type.Object({
   id: Id,
   email: Type.String(),
   fullName: Type.String(),
-  role: Type.Union([Type.Literal("patient"), Type.Literal("specialist"), Type.Literal("admin")]),
+  role: Type.Union([Type.Literal("specialist"), Type.Literal("reception"), Type.Literal("admin")]),
 });
 
 const Time = Type.String({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });
@@ -96,7 +127,7 @@ export const TimeOffView = Type.Object({
 export const PatientView = Type.Object({
   id: Id,
   name: Type.String(),
-  email: Type.String(),
+  email: Type.Union([Type.String(), Type.Null()]),
   phone: Type.Union([Type.String(), Type.Null()]),
 });
 
@@ -119,6 +150,10 @@ export const ClinicView = Type.Object({
   currency: Type.String(),
   depositsOnline: Type.Boolean(),
   freeCancellationHours: Type.Integer(),
+  sendsEmails: Type.Boolean(),
+  demo: Type.Boolean({
+    description: "Anyone can sign in here, so nobody should give real details",
+  }),
 });
 
 // The same shapes as TypeScript types. The website imports these, so when an answer of the
@@ -126,6 +161,8 @@ export const ClinicView = Type.Object({
 export type Language = Static<typeof Language>;
 export type ServiceView = Static<typeof ServiceView>;
 export type SpecialistView = Static<typeof SpecialistView>;
+export type PatientDetails = Static<typeof PatientDetails>;
+export type BookingView = Static<typeof BookingView>;
 export type AppointmentView = Static<typeof AppointmentView>;
 export type UserView = Static<typeof UserView>;
 export type Shift = Static<typeof Shift>;

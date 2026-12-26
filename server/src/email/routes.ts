@@ -1,11 +1,11 @@
 import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
-import { allow } from "../auth/guards.ts";
+import { atReception } from "../auth/guards.ts";
 import { AppError } from "../errors.ts";
 import { EmailView, IdParams } from "../schemas.ts";
 
 export function emailRoutes(app: App, { pool, now, mailer }: Context) {
-  const onRequest = allow("admin");
+  const onRequest = atReception;
   const tags = ["Administration"];
 
   app.get(

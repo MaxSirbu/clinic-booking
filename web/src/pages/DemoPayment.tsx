@@ -13,10 +13,10 @@ export function DemoPayment() {
   const queryClient = useQueryClient();
 
   const pay = useMutation({
-    mutationFn: () => api<{ appointmentId: number }>("POST", `/demo-payments/${sessionId}`),
-    onSuccess: ({ appointmentId }) => {
-      queryClient.invalidateQueries({ queryKey: ["appointments"] });
-      navigate(`/appointments/${appointmentId}`, { replace: true });
+    mutationFn: () => api<{ key: string }>("POST", `/demo-payments/${sessionId}`),
+    onSuccess: ({ key }) => {
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      navigate(`/appointment/${key}`, { replace: true });
     },
   });
 
@@ -33,7 +33,7 @@ export function DemoPayment() {
         >
           {t.pay}
         </button>
-        <button type="button" className="button quiet" onClick={() => navigate("/appointments")}>
+        <button type="button" className="button quiet" onClick={() => window.history.back()}>
           {t.later}
         </button>
       </div>

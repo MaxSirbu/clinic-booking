@@ -3,9 +3,11 @@ import { after, before, beforeEach, test } from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { runJobs } from "../src/jobs.ts";
 import {
+  addPatient,
   addService,
   addSpecialist,
   addUser,
+  bookOnline,
   type Clinic,
   MONDAY_8AM,
   openClinic,
@@ -26,11 +28,10 @@ beforeEach(async () => {
   clinic.mailbox.received = [];
   await clinic.pool.query("DELETE FROM appointments");
   await clinic.pool.query("DELETE FROM emails");
-  await clinic.pool.query("DELETE FROM users WHERE role = 'patient'");
+  await clinic.pool.query("DELETE FROM patients");
 });
 after(() => clinic.close());
 
-const PASSWORD = "a password that is long enough";
 const ask = (path: string, payload: object, language?: string) =>
   clinic.app.inject({
     method: "POST",
@@ -38,20 +39,8 @@ const ask = (path: string, payload: object, language?: string) =>
     payload,
     headers: language ? { "accept-language": language } : {},
   });
-const register = async (language: string): Promise<number> =>
-  (
-    await ask(
-      "register",
-      { email: "ana@example.com", password: PASSWORD, fullName: "Ana" },
-      language,
-    )
-  ).json().id;
-const book = (patient: number) =>
-  send(clinic, patient, "POST", "/api/appointments", {
-    serviceId: massage,
-    specialistId: ion,
-    startsAt: "2027-03-03T08:00:00Z",
-  });
+const book = (language: string, startsAt = "2027-03-03T08:00:00Z") =>
+  bookOnline(clinic, "Ana", { serviceId: massage, specialistId: ion, startsAt }, language);
 const subjects = async () => {
   await runJobs(clinic.ctx);
   return clinic.mailbox.received.map((email) => email.subject);
@@ -66,36 +55,36 @@ test("errors come in the language of the visitor, or else of the clinic", async 
   assert.match(await message(), /^Emailul sau parola/);
 });
 
-test("emails follow the language the patient registered in", async () => {
-  await book(await register("en"));
+test("emails follow the language the patient booked in", async () => {
+  await book("en");
   assert.deepEqual(await subjects(), ["Appointment confirmed"]);
 });
 
-test("a reminder follows the language the patient chose later", async () => {
-  const ana = await register("en");
-  await book(ana);
-  const saved = await send(clinic, ana, "PUT", "/api/auth/language", { language: "ro" });
-  assert.equal(saved.statusCode, 204);
+test("a reminder follows the language of the patient's latest booking", async () => {
+  await book("en");
+  await book("ro", "2027-03-05T08:00:00Z");
   clinic.clock.now = new Date("2027-03-02T09:00:00Z");
-  assert.deepEqual(await subjects(), ["Appointment confirmed", "Vă așteptăm în curând"]);
-  assert.match(clinic.mailbox.received[1]!.body, /miercuri, 3 martie 2027, ora 10:00, la Ion/);
+  assert.equal((await subjects()).at(-1), "Vă așteptăm în curând");
+  const { body } = clinic.mailbox.received.at(-1)!;
+  assert.match(body, /miercuri, 3 martie 2027, ora 10:00, la Ion/);
 });
 
-test("signing in changes the language too", async () => {
-  const ana = await register("en");
-  await ask("login", { email: "ana@example.com", password: PASSWORD }, "ro");
-  await book(ana);
-  assert.deepEqual(await subjects(), ["Programare confirmată"]);
-});
-
-test("someone who never chose a language gets the clinic's", async () => {
-  await book(await addUser(clinic, "Mihai"));
+test("someone added by the reception gets the clinic's language", async () => {
+  const admin = await addUser(clinic, "Reception");
+  await send(clinic, admin, "POST", "/api/appointments", {
+    serviceId: massage,
+    specialistId: ion,
+    startsAt: "2027-03-03T08:00:00Z",
+    patientId: await addPatient(clinic, "Mihai"),
+  });
   assert.deepEqual(await subjects(), ["Programare confirmată"]);
 });
 
 test("accepts only the languages it knows", async () => {
-  const ana = await register("en");
-  const refused = await send(clinic, ana, "PUT", "/api/auth/language", { language: "fr" });
+  const admin = await addUser(clinic, "Manager");
+  const saved = await send(clinic, admin, "PUT", "/api/auth/language", { language: "ro" });
+  assert.equal(saved.statusCode, 204);
+  const refused = await send(clinic, admin, "PUT", "/api/auth/language", { language: "fr" });
   assert.equal(refused.statusCode, 400);
   const visitor = await send(clinic, null, "PUT", "/api/auth/language", { language: "en" });
   assert.equal(visitor.statusCode, 401);
@@ -103,7 +92,7 @@ test("accepts only the languages it knows", async () => {
 });
 
 test("the English version of a service travels with it", async () => {
-  const admin = await addUser(clinic, "Reception", "admin");
+  const admin = await addUser(clinic, "Owner");
   await send(clinic, admin, "PUT", `/api/admin/services/${massage}`, {
     name: "Masaj",
     nameEn: "Massage",
@@ -116,7 +105,7 @@ test("the English version of a service travels with it", async () => {
   });
   const [service] = (await clinic.app.inject("/api/services")).json();
   assert.deepEqual([service.name, service.nameEn], ["Masaj", "Massage"]);
-  const appointment = (await book(await addUser(clinic, "Mihai"))).json();
+  const appointment = (await book("en")).json();
   assert.equal(appointment.serviceNameEn, "Massage");
   assert.equal("patientLanguage" in appointment, false);
 });

@@ -1,6 +1,6 @@
 import cookie from "@fastify/cookie";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
-import Fastify from "fastify";
+import Fastify, { type FastifyLoggerOptions } from "fastify";
 import { adminPatientRoutes } from "./admin/patients.ts";
 import { adminServiceRoutes } from "./admin/services.ts";
 import { adminSpecialistRoutes } from "./admin/specialists.ts";
@@ -18,6 +18,7 @@ import { identifyLanguage } from "./language.ts";
 import type { PaymentProvider } from "./payments/provider.ts";
 import { paymentRoutes } from "./payments/routes.ts";
 import { protect } from "./protection.ts";
+import { bookingRoutes } from "./scheduling/booking-routes.ts";
 import { schedulingRoutes } from "./scheduling/routes.ts";
 import { serveWebsite } from "./website.ts";
 
@@ -34,9 +35,18 @@ export type Context = {
   websiteFolder?: string;
 };
 
+const KEY = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
+const logger: FastifyLoggerOptions = {
+  level: "info",
+  serializers: {
+    // The key of an appointment opens it, so it does not belong in the logs.
+    req: ({ method, url, ip }) => ({ method, url: url.replace(KEY, "…"), ip }),
+  },
+};
+
 function createServer(ctx: Context) {
   return Fastify({
-    logger: ctx.config.production ? { level: "info" } : false,
+    logger: ctx.config.production ? logger : false,
     // Behind the hosting provider's proxy, the visitor's address comes in a header.
     trustProxy: (_address: string, hop: number) => hop < ctx.config.trustedProxies,
   }).withTypeProvider<TypeBoxTypeProvider>();
@@ -60,6 +70,7 @@ export async function buildApp(ctx: Context): Promise<App> {
 
   authRoutes(app, ctx);
   catalogRoutes(app, ctx);
+  bookingRoutes(app, ctx);
   schedulingRoutes(app, ctx);
   paymentRoutes(app, ctx);
   adminServiceRoutes(app, ctx);

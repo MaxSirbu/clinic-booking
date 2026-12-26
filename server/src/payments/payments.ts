@@ -1,19 +1,18 @@
 import type { Context } from "../app.ts";
-import type { User } from "../auth/sessions.ts";
 import { type Db, inTransaction } from "../db/pool.ts";
 import { queueEmail } from "../email/outbox.ts";
 import { bookingConfirmed, paidTooLate } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
-import { findAppointment, findAppointmentFor } from "../scheduling/appointments.ts";
+import { type Appointment, findAppointment } from "../scheduling/appointments.ts";
 import { PAYMENT_TIME } from "../scheduling/rules.ts";
 
 const MINUTE = 60_000;
 
 /** The address where the patient pays the deposit. Asking again returns the same page. */
-export async function startPayment(ctx: Context, user: User, id: number): Promise<string> {
+export async function startPayment(ctx: Context, appointment: Appointment): Promise<string> {
   const { pool, config, payments } = ctx;
+  const { id } = appointment;
   const now = ctx.now();
-  const appointment = await findAppointmentFor(pool, user, id);
   if (!payments)
     throw new AppError(409, "payments_off", {
       en: "Online payment is not available.",
@@ -41,6 +40,7 @@ export async function startPayment(ctx: Context, user: User, id: number): Promis
 
   const { sessionId, url } = await payments.createCheckout({
     appointmentId: id,
+    key: appointment.key,
     amountCents: appointment.depositCents,
     currency: config.currency,
     email: appointment.patientEmail,

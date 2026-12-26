@@ -8,11 +8,15 @@ const FAST = ["-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_pag
 const external = process.env.TEST_DATABASE_URL;
 const local = external ? undefined : await startLocalPostgres("test-postgres", 54330, FAST);
 
+process.env.TEST_DATABASE_URL = external ?? local?.url;
+const { prepareTemplate } = await import("../test/support/database.ts");
+await prepareTemplate();
+
 const files = process.argv.slice(2);
 const runner = spawn(
   process.execPath,
   ["--test", ...(files.length > 0 ? files : ["test/**/*.test.ts"])],
-  { stdio: "inherit", env: { ...process.env, TEST_DATABASE_URL: external ?? local?.url } },
+  { stdio: "inherit" },
 );
 runner.on("exit", async (code) => {
   await local?.stop();

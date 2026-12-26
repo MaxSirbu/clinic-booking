@@ -2,10 +2,17 @@ import type { Db, Pool } from "../db/pool.ts";
 import { inTransaction } from "../db/pool.ts";
 
 export type Email = { to: string; subject: string; body: string };
+/** A patient without an email is told by phone, so there is nothing to send. */
+export type MaybeEmail = Omit<Email, "to"> & { to: string | null };
 export type Mailer = { send(email: Email): Promise<void> };
 
 export type EmailKind =
-  "booking_confirmed" | "booking_cancelled" | "reminder" | "paid_too_late" | "choose_password";
+  | "booking_confirmed"
+  | "booking_cancelled"
+  | "reminder"
+  | "paid_too_late"
+  | "find_bookings"
+  | "choose_password";
 
 const MAX_ATTEMPTS = 6;
 const MINUTE = 60_000;
@@ -13,9 +20,10 @@ const MINUTE = 60_000;
 /** Writes an email down for later. With a `onceKey`, a repeated email is ignored. */
 export async function queueEmail(
   db: Db,
-  email: Email & { kind: EmailKind; onceKey?: string },
+  email: MaybeEmail & { kind: EmailKind; onceKey?: string },
   now: Date,
 ) {
+  if (email.to === null) return;
   await db.query(
     `INSERT INTO emails (kind, to_address, subject, body, once_key, next_attempt_at, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $6)

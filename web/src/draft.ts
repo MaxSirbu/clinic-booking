@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** What the patient has chosen so far. It survives signing in, but not closing the tab. */
+/** What the visitor has chosen so far. It survives a reload, but not closing the tab. */
 export type Draft = {
   serviceId: number | null;
   /** From a link such as /?service=Massage. The clinic's own website does not know our ids. */

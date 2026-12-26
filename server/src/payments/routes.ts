@@ -1,32 +1,18 @@
 import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
-import { allow, signedIn } from "../auth/guards.ts";
+import { atReception } from "../auth/guards.ts";
 import { notFound } from "../errors.ts";
 import { listRefundsDue } from "../scheduling/appointments.ts";
 import { AppointmentView, IdParams } from "../schemas.ts";
-import { markRefunded, recordPayment, startPayment } from "./payments.ts";
+import { markRefunded, recordPayment } from "./payments.ts";
 
 export function paymentRoutes(app: App, ctx: Context) {
   const { pool, payments } = ctx;
 
-  app.post(
-    "/api/appointments/:id/pay",
-    {
-      onRequest: allow("patient"),
-      schema: {
-        tags: ["Appointments"],
-        summary: "Get the page where the deposit is paid",
-        params: IdParams,
-        response: { 200: Type.Object({ url: Type.String() }) },
-      },
-    },
-    async (request) => ({ url: await startPayment(ctx, signedIn(request), request.params.id) }),
-  );
-
   app.get(
     "/api/admin/refunds",
     {
-      onRequest: allow("admin"),
+      onRequest: atReception,
       schema: {
         tags: ["Administration"],
         summary: "Cancelled appointments whose deposit must be returned",
@@ -39,7 +25,7 @@ export function paymentRoutes(app: App, ctx: Context) {
   app.post(
     "/api/admin/refunds/:id",
     {
-      onRequest: allow("admin"),
+      onRequest: atReception,
       schema: {
         tags: ["Administration"],
         summary: "Note that a deposit was returned",
@@ -58,20 +44,18 @@ export function paymentRoutes(app: App, ctx: Context) {
     app.post(
       "/api/demo-payments/:sessionId",
       {
-        onRequest: allow("patient"),
         schema: {
-          tags: ["Appointments"],
+          tags: ["Booking"],
           summary: "Pretend to pay (only when PAYMENTS=demo)",
           params: Type.Object({ sessionId: Type.String({ maxLength: 100 }) }),
-          response: { 200: Type.Object({ appointmentId: Type.Integer() }) },
+          response: { 200: Type.Object({ key: Type.String() }) },
         },
       },
       async (request) => {
-        const found = await pool.query<{ appointmentId: number }>(
-          `SELECT a.id AS "appointmentId" FROM payments p
-           JOIN appointments a ON a.id = p.appointment_id
-           WHERE p.session_id = $1 AND a.patient_id = $2`,
-          [request.params.sessionId, signedIn(request).id],
+        const found = await pool.query<{ key: string }>(
+          `SELECT a.key FROM payments p JOIN appointments a ON a.id = p.appointment_id
+           WHERE p.session_id = $1`,
+          [request.params.sessionId],
         );
         const payment = found.rows[0];
         if (!payment)

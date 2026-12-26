@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { buildApp, type Context } from "../../src/app.ts";
 import { createSession } from "../../src/auth/sessions.ts";
 import { loadConfig } from "../../src/config.ts";
@@ -101,12 +102,49 @@ export async function signInAs(clinic: Clinic, userId: number) {
   return { cookie: `session=${token}` };
 }
 
-export function addUser(clinic: Clinic, name: string, role: "patient" | "admin" = "patient") {
+/** Adds a colleague who works at the desk or runs the clinic. */
+export function addUser(clinic: Clinic, name: string, role: "reception" | "admin" = "admin") {
   return insertId(clinic, "INSERT INTO users (email, full_name, role) VALUES ($1, $2, $3)", [
-    `${name.toLowerCase()}@example.com`,
+    `${name.toLowerCase()}@clinic.test`,
     name,
     role,
   ]);
+}
+
+export function addPatient(clinic: Clinic, name: string) {
+  return insertId(
+    clinic,
+    "INSERT INTO patients (first_name, last_name, email, phone) VALUES ($1, 'Rusu', $2, $3)",
+    [name, `${name.toLowerCase()}@example.com`, "060000000"],
+  );
+}
+
+/** The limit against abuse counts per address. It has its own test, and should not stop others. */
+export const anyAddress = () => `10.0.${randomInt(256)}.${randomInt(256)}`;
+
+/** Books on the website, the way a visitor does. */
+export function bookOnline(
+  clinic: Clinic,
+  name: string,
+  booking: { serviceId: number; specialistId: number; startsAt: string; note?: string },
+  language = "en",
+) {
+  return clinic.app.inject({
+    method: "POST",
+    url: "/api/bookings",
+    headers: { "accept-language": language },
+    remoteAddress: anyAddress(),
+    payload: {
+      ...booking,
+      consent: true,
+      patient: {
+        firstName: name,
+        lastName: "Rusu",
+        email: `${name.toLowerCase()}@example.com`,
+        phone: "060 000 000",
+      },
+    },
+  });
 }
 
 export async function userOfSpecialist(clinic: Clinic, specialistId: number): Promise<number> {

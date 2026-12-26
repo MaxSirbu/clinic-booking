@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import {
+  addPatient,
   addService,
   addSpecialist,
   addUser,
@@ -20,7 +21,7 @@ let ion: number;
 before(async () => {
   clinic = await openClinic();
   admin = await addUser(clinic, "Reception", "admin");
-  ana = await addUser(clinic, "Ana");
+  ana = await addPatient(clinic, "Ana");
   massage = await addService(clinic, { name: "Massage" });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
 });
@@ -30,6 +31,14 @@ beforeEach(async () => {
   await clinic.pool.query("DELETE FROM time_off");
 });
 after(() => clinic.close());
+
+const book = (startsAt: string) =>
+  send(clinic, admin, "POST", "/api/appointments", {
+    serviceId: massage,
+    specialistId: ion,
+    startsAt,
+    patientId: ana,
+  });
 
 const service = {
   name: "Consultation",
@@ -42,7 +51,7 @@ const service = {
   active: true,
 };
 
-test("every administration route is closed to visitors, patients and specialists", async () => {
+test("every administration route is closed to visitors and specialists", async () => {
   const ionUser = await userOfSpecialist(clinic, ion);
   const routes = [
     ["GET", "/api/admin/services"],
@@ -59,7 +68,6 @@ test("every administration route is closed to visitors, patients and specialists
   ] as const;
   for (const [method, url] of routes) {
     assert.equal((await send(clinic, null, method, url)).statusCode, 401, url);
-    assert.equal((await send(clinic, ana, method, url)).statusCode, 403, url);
     assert.equal((await send(clinic, ionUser, method, url)).statusCode, 403, url);
   }
 });
@@ -85,15 +93,14 @@ test("refuses a deposit bigger than the price", async () => {
 });
 
 test("a new price or duration does not touch existing appointments", async () => {
-  const body = { serviceId: massage, specialistId: ion, startsAt: "2027-03-02T08:00:00Z" };
-  const { id } = (await send(clinic, ana, "POST", "/api/appointments", body)).json();
+  const { id } = (await book("2027-03-02T08:00:00Z")).json();
   await send(clinic, admin, "PUT", `/api/admin/services/${massage}`, {
     ...service,
     name: "Massage",
     durationMinutes: 90,
     priceCents: 99_000,
   });
-  const appointment = (await send(clinic, ana, "GET", `/api/appointments/${id}`)).json();
+  const appointment = (await send(clinic, admin, "GET", `/api/appointments/${id}`)).json();
   assert.equal(appointment.endsAt, "2027-03-02T09:00:00.000Z");
   assert.equal(appointment.priceCents, 30_000);
 });
@@ -154,13 +161,9 @@ test("time off closes whole days, unless patients are already booked", async () 
     { id: created.json().id, ...holiday },
   ]);
 
-  const body = { serviceId: massage, specialistId: ion, startsAt: "2027-03-03T08:00:00Z" };
-  assert.equal((await send(clinic, ana, "POST", "/api/appointments", body)).statusCode, 409);
+  assert.equal((await book("2027-03-03T08:00:00Z")).statusCode, 409);
 
-  await send(clinic, ana, "POST", "/api/appointments", {
-    ...body,
-    startsAt: "2027-03-05T07:00:00Z",
-  });
+  assert.equal((await book("2027-03-05T07:00:00Z")).statusCode, 201);
   const refused = await send(clinic, admin, "POST", url, {
     ...holiday,
     from: "2027-03-05",
@@ -175,7 +178,7 @@ test("the reception finds patients, and only patients", async () => {
     (await send(clinic, admin, "GET", `/api/admin/patients?search=${text}`))
       .json()
       .map((p: { name: string }) => p.name);
-  assert.deepEqual(await search("ANA"), ["Ana"]);
+  assert.deepEqual(await search("ANA"), ["Ana Rusu"]);
   assert.deepEqual(await search("ion"), []);
   assert.deepEqual(await search("%25%25"), []);
 });

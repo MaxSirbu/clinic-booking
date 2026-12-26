@@ -5,6 +5,7 @@ import {
   addService,
   addSpecialist,
   addUser,
+  bookOnline,
   type Clinic,
   MONDAY_8AM,
   openClinic,
@@ -14,14 +15,12 @@ import {
 let clinic: Clinic;
 let massage: number;
 let ion: number;
-let ana: number;
 let admin: number;
 
 before(async () => {
   clinic = await openClinic();
   massage = await addService(clinic, { name: "Massage" });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
-  ana = await addUser(clinic, "Ana");
   admin = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
@@ -33,29 +32,34 @@ beforeEach(async () => {
 });
 after(() => clinic.close());
 
-async function book(startsAt = "2027-03-03T08:00:00Z"): Promise<number> {
-  const body = { serviceId: massage, specialistId: ion, startsAt };
-  const response = await send(clinic, ana, "POST", "/api/appointments", body);
+const tryToBook = (startsAt: string) =>
+  bookOnline(clinic, "Ana", { serviceId: massage, specialistId: ion, startsAt });
+async function book(startsAt = "2027-03-03T08:00:00Z") {
+  const response = await tryToBook(startsAt);
   assert.equal(response.statusCode, 201, response.body);
-  return response.json().id;
+  const { key } = response.json();
+  const found = await clinic.pool.query("SELECT id FROM appointments WHERE key = $1", [key]);
+  return { key, id: found.rows[0].id };
 }
+const post = (url: string, payload?: object) => clinic.app.inject({ method: "POST", url, payload });
 const jobsAt = async (time: string) => {
   clinic.clock.now = new Date(time);
   await runJobs(clinic.ctx);
 };
 const subjects = () => clinic.mailbox.received.map((email) => email.subject);
 
-test("confirms a booking in local time, without naming the service", async () => {
-  await book();
+test("confirms a booking in local time, with a link and without naming the service", async () => {
+  const { key } = await book();
   await runJobs(clinic.ctx);
   const [email] = clinic.mailbox.received;
   assert.equal(email?.to, "ana@example.com");
   assert.match(email.body, /on Wednesday,? 3 March 2027 at 10:00, with Ion\./);
   assert.doesNotMatch(email.subject + email.body, /Massage/);
+  assert.ok(email.body.includes(`/appointment/${key}`));
 });
 
 test("tells the patient when the clinic cancels", async () => {
-  const id = await book();
+  const { id } = await book();
   await send(clinic, admin, "POST", `/api/appointments/${id}/cancel`);
   await runJobs(clinic.ctx);
   assert.match(clinic.mailbox.received[1]!.body, /The clinic cancelled/);
@@ -63,11 +67,7 @@ test("tells the patient when the clinic cancels", async () => {
 
 test("a refused booking sends nothing", async () => {
   await book();
-  await send(clinic, ana, "POST", "/api/appointments", {
-    serviceId: massage,
-    specialistId: ion,
-    startsAt: "2027-03-03T08:00:00Z",
-  });
+  await tryToBook("2027-03-03T08:00:00Z");
   await runJobs(clinic.ctx);
   assert.equal(clinic.mailbox.received.length, 1);
 });
@@ -82,8 +82,8 @@ test("reminds the patient once, a day before", async () => {
 });
 
 test("does not remind about cancelled or last-minute appointments", async () => {
-  const id = await book();
-  await send(clinic, ana, "POST", `/api/appointments/${id}/cancel`);
+  const { key } = await book();
+  await post(`/api/bookings/${key}/cancel`);
   await book("2027-03-01T12:00:00Z"); // in six hours
   await jobsAt("2027-03-01T08:00:00Z");
   await jobsAt("2027-03-02T09:00:00Z");
@@ -92,10 +92,10 @@ test("does not remind about cancelled or last-minute appointments", async () => 
 
 test("a broken mail server delays the email but keeps the booking", async () => {
   clinic.mailbox.broken = true;
-  const id = await book();
+  const { key } = await book();
   await runJobs(clinic.ctx);
   assert.equal(clinic.mailbox.received.length, 0);
-  assert.equal((await send(clinic, ana, "GET", `/api/appointments/${id}`)).statusCode, 200);
+  assert.equal((await clinic.app.inject(`/api/bookings/${key}`)).statusCode, 200);
 
   clinic.mailbox.broken = false;
   await jobsAt("2027-03-01T06:00:30Z"); // too early for the next try
@@ -126,4 +126,40 @@ test("two servers working at once never send the same email twice", async () => 
   await book("2027-03-03T11:00:00Z");
   await Promise.all([runJobs(clinic.ctx), runJobs(clinic.ctx), runJobs(clinic.ctx)]);
   assert.equal(clinic.mailbox.received.length, 2);
+});
+
+test("sends the lost links again, and only to the email they belong to", async () => {
+  const first = await book();
+  const second = await book("2027-03-04T08:00:00Z");
+  await post(`/api/bookings/${second.key}/cancel`);
+  await runJobs(clinic.ctx);
+  clinic.mailbox.received = [];
+
+  const known = await post("/api/bookings/find", { email: "ANA@example.com" });
+  const unknown = await post("/api/bookings/find", { email: "mihai@example.com" });
+  assert.deepEqual([known.statusCode, known.body], [unknown.statusCode, unknown.body]);
+  await runJobs(clinic.ctx);
+  const [email, ...others] = clinic.mailbox.received;
+  assert.equal(others.length, 0);
+  assert.equal(email?.to, "ana@example.com");
+  assert.ok(email.body.includes(first.key));
+  assert.equal(email.body.includes(second.key), false);
+});
+
+test("a patient without an email gets none, and nothing fails", async () => {
+  const added = await send(clinic, admin, "POST", "/api/admin/patients", {
+    firstName: "Mihai",
+    lastName: "Lungu",
+    email: null,
+    phone: "060000001",
+  });
+  const booked = await send(clinic, admin, "POST", "/api/appointments", {
+    serviceId: massage,
+    specialistId: ion,
+    startsAt: "2027-03-03T08:00:00Z",
+    patientId: added.json().id,
+  });
+  assert.equal(booked.statusCode, 201, booked.body);
+  await jobsAt("2027-03-02T09:00:00Z");
+  assert.equal(clinic.mailbox.received.length, 0);
 });

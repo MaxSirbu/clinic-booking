@@ -10,13 +10,20 @@ export async function documentApi(app: App) {
       info: {
         title: "Clinic booking API",
         version: "1.0.0",
-        description: "Sign in with POST /api/auth/login first; the browser keeps the cookie.",
+        description:
+          "Patients need no account. For everything else, sign in with POST /api/auth/login " +
+          "first; the browser keeps the cookie.",
       },
       tags: [
         { name: "Catalog", description: "What can be booked, and with whom" },
-        { name: "Appointments", description: "Free times, booking, cancelling, agendas" },
-        { name: "Account", description: "Registration and sign-in" },
-        { name: "Administration", description: "For the reception only" },
+        { name: "Booking", description: "Free times and booking, for patients" },
+        {
+          name: "Appointments",
+          description: "Agendas and appointments, for the people who work here",
+        },
+        { name: "Reception", description: "Patients and what happens at the desk" },
+        { name: "Account", description: "Sign-in" },
+        { name: "Administration", description: "How the clinic is set up" },
       ],
       components: {
         securitySchemes: { session: { type: "apiKey", in: "cookie", name: SESSION_COOKIE } },

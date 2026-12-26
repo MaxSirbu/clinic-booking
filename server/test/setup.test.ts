@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, afterEach, before, test } from "node:test";
 import { setUpClinic } from "../src/setup-clinic.ts";
-import { addUser, type Clinic, openClinic, send } from "./support/clinic.ts";
+import { addUser, bookOnline, type Clinic, openClinic, send } from "./support/clinic.ts";
 
 let clinic: Clinic;
 before(async () => {
   clinic = await openClinic();
 });
-afterEach(() => clinic.pool.query("TRUNCATE users, services, emails RESTART IDENTITY CASCADE"));
+afterEach(() =>
+  clinic.pool.query("TRUNCATE users, patients, services, emails RESTART IDENTITY CASCADE"),
+);
 after(() => clinic.close());
 
 const file = {
@@ -48,8 +50,7 @@ test("a clinic described in a file can be booked, and nobody receives an email",
   const massage = services[1].id;
   assert.deepEqual(ion.serviceIds, [massage]);
 
-  const ana = await addUser(clinic, "Ana");
-  const booked = await send(clinic, ana, "POST", "/api/appointments", {
+  const booked = await bookOnline(clinic, "Ana", {
     serviceId: massage,
     specialistId: ion.id,
     startsAt: "2027-03-08T09:00:00.000Z",

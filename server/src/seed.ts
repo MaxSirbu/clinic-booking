@@ -92,7 +92,13 @@ const SPECIALISTS = [
   },
 ];
 
-const PATIENTS = ["Ana Rusu", "Mihai Lungu", "Daria Cojocaru", "Victor Popa", "Sofia Balan"];
+const PATIENTS = [
+  ["Ana", "Rusu"],
+  ["Mihai", "Lungu"],
+  ["Daria", "Cojocaru"],
+  ["Victor", "Popa"],
+  ["Sofia", "Balan"],
+] as const;
 
 const config = loadConfig();
 if (config.production && process.env.ALLOW_DEMO_DATA !== "yes") {
@@ -129,9 +135,14 @@ async function seed() {
   const admin: User = { id: adminId, email: "", fullName: "", role: "admin" };
 
   const patientIds: number[] = [];
-  for (const name of PATIENTS) {
-    const email = `${name.split(" ")[0]!.toLowerCase()}@example.com`;
-    patientIds.push(await addUser(email, name, "patient"));
+  for (const [i, [firstName, lastName]] of PATIENTS.entries()) {
+    patientIds.push(
+      await insert(
+        pool,
+        "INSERT INTO patients (first_name, last_name, email, phone) VALUES ($1, $2, $3, $4)",
+        [firstName, lastName, `${firstName.toLowerCase()}@example.com`, `060 000 00${i + 1}`],
+      ),
+    );
   }
 
   const serviceIds: number[] = [];
@@ -232,7 +243,13 @@ async function addAppointments(
         try {
           const { id, endsAt } = await book(
             pool,
-            { patientId, serviceId, specialistId: offer.specialistId, startsAt, askDeposit: false },
+            {
+              patient: { id: patientId },
+              serviceId,
+              specialistId: offer.specialistId,
+              startsAt,
+              askDeposit: false,
+            },
             config,
             bookedAt,
           );

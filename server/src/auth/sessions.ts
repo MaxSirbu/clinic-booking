@@ -1,7 +1,7 @@
 import type { Db } from "../db/pool.ts";
 import { createToken, hashToken } from "./tokens.ts";
 
-export type Role = "patient" | "specialist" | "admin";
+export type Role = "specialist" | "reception" | "admin";
 export type User = { id: number; email: string; fullName: string; role: Role };
 
 export const SESSION_DAYS = 14;

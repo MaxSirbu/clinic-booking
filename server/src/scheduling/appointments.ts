@@ -4,15 +4,19 @@ import { type Db, inTransaction, type Pool } from "../db/pool.ts";
 import { queueEmail } from "../email/outbox.ts";
 import { bookingCancelled, bookingConfirmed } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
-import type { Language } from "../schemas.ts";
+import { findOrAddPatient } from "../patients/patients.ts";
+import type { Language, PatientDetails } from "../schemas.ts";
 import { findFreeStarts } from "./availability.ts";
-import { FREE_CANCELLATION, PAYMENT_TIME } from "./rules.ts";
+import { FREE_CANCELLATION, MAX_UPCOMING, PAYMENT_TIME } from "./rules.ts";
 
 export type AppointmentStatus =
   "awaiting_payment" | "confirmed" | "completed" | "no_show" | "cancelled" | "expired";
 
 export type Appointment = {
   id: number;
+  /** The secret of the patient's link. */
+  key: string;
+  source: "online" | "reception";
   startsAt: string;
   endsAt: string;
   status: AppointmentStatus;
@@ -20,6 +24,7 @@ export type Appointment = {
   depositCents: number;
   holdExpiresAt: string | null;
   paymentStatus: "pending" | "paid" | "refund_due" | "refunded" | null;
+  serviceId: number;
   serviceName: string;
   serviceNameEn: string;
   specialistId: number;
@@ -30,20 +35,23 @@ export type Appointment = {
   specialistUserId: number;
   patientId: number;
   patientName: string;
-  patientEmail: string;
+  patientEmail: string | null;
   patientPhone: string | null;
+  patientNote: string;
   /** The language of the patient's emails. Null means the clinic's. Not sent to the browser either. */
   patientLanguage: Language | null;
 };
 
 const SELECT_APPOINTMENTS = `
-  SELECT a.id, a.status,
+  SELECT a.id, a.key, a.status, a.source,
          a.starts_at     AS "startsAt",
          a.ends_at       AS "endsAt",
          a.price_cents   AS "priceCents",
          a.deposit_cents AS "depositCents",
          a.hold_expires_at AS "holdExpiresAt",
+         a.patient_note  AS "patientNote",
          pay.status      AS "paymentStatus",
+         sv.id           AS "serviceId",
          sv.name         AS "serviceName",
          sv.name_en      AS "serviceNameEn",
          sp.id           AS "specialistId",
@@ -51,7 +59,7 @@ const SELECT_APPOINTMENTS = `
          su.full_name    AS "specialistName",
          sp.address,
          p.id            AS "patientId",
-         p.full_name     AS "patientName",
+         btrim(p.first_name || ' ' || p.last_name) AS "patientName",
          p.email         AS "patientEmail",
          p.phone         AS "patientPhone",
          p.language      AS "patientLanguage"
@@ -59,7 +67,7 @@ const SELECT_APPOINTMENTS = `
   JOIN services sv    ON sv.id = a.service_id
   JOIN specialists sp ON sp.id = a.specialist_id
   JOIN users su       ON su.id = sp.user_id
-  JOIN users p        ON p.id = a.patient_id
+  JOIN patients p     ON p.id = a.patient_id
   LEFT JOIN payments pay ON pay.appointment_id = a.id
 `;
 
@@ -75,10 +83,12 @@ const slotTaken = () =>
   });
 
 export type Booking = {
-  patientId: number;
+  /** The reception picks a record. A visitor writes their details, and has no other right. */
+  patient: { id: number } | (PatientDetails & { language: Language });
   serviceId: number;
   specialistId: number;
   startsAt: string;
+  note?: string;
   /** Hold the time until the deposit is paid, if the service has one. */
   askDeposit: boolean;
 };
@@ -90,17 +100,21 @@ export async function book(
   now: Date,
 ): Promise<Appointment> {
   const startsAt = new Date(booking.startsAt);
+  const { patient } = booking;
+  const visitor = "id" in patient ? null : patient;
 
   return inTransaction(pool, async (db) => {
     // Bookings for the same specialist wait here for each other. Without this, two inserts
     // could each wait for the other one, and PostgreSQL would have to abort both.
     // The order (patient, then specialist) is the same everywhere, for the same reason.
-    const patient = await db.query(
-      "SELECT 1 FROM users WHERE id = $1 AND role = 'patient' FOR NO KEY UPDATE",
-      [booking.patientId],
-    );
-    if (patient.rowCount === 0)
+    const patientId =
+      "id" in patient ? patient.id : await findOrAddPatient(db, patient, patient.language, now);
+    const found = await db.query("SELECT 1 FROM patients WHERE id = $1 FOR NO KEY UPDATE", [
+      patientId,
+    ]);
+    if (found.rowCount === 0)
       throw notFound({ en: "This patient does not exist.", ro: "Pacientul nu există." });
+    if (visitor) await refuseTooMany(db, visitor.email, now);
     await db.query("SELECT 1 FROM specialists WHERE id = $1 FOR NO KEY UPDATE", [
       booking.specialistId,
     ]);
@@ -119,22 +133,24 @@ export async function book(
     const created = await db.query<{ id: number }>(
       `INSERT INTO appointments
          (patient_id, specialist_id, service_id, starts_at, ends_at,
-          price_cents, deposit_cents, created_at, status, hold_expires_at)
+          price_cents, deposit_cents, created_at, source, patient_note, status, hold_expires_at)
        SELECT $1, $2, id, $4, $4::timestamptz + make_interval(mins => duration_minutes),
-              price_cents, deposit_cents, $5,
+              price_cents, deposit_cents, $5, $8, $9,
               CASE WHEN held THEN 'awaiting_payment' ELSE 'confirmed' END::appointment_status,
               CASE WHEN held THEN $7::timestamptz END
        FROM services, LATERAL (SELECT $6::boolean AND deposit_cents > 0 AS held) AS deposit
        WHERE id = $3
        RETURNING id`,
       [
-        booking.patientId,
+        patientId,
         booking.specialistId,
         booking.serviceId,
         startsAt,
         now,
         booking.askDeposit,
         new Date(now.getTime() + PAYMENT_TIME),
+        visitor ? "online" : "reception",
+        booking.note?.trim() ?? "",
       ],
     );
     const appointment = (await findAppointment(db, created.rows[0]!.id))!;
@@ -146,6 +162,13 @@ export async function book(
   }).catch((error) => {
     if (isOverlap(error, "specialist_is_free")) throw slotTaken();
     if (isOverlap(error, "patient_is_free")) {
+      // Someone who only knows a name and an email must not learn when that person is here.
+      if (visitor) {
+        throw new AppError(409, "patient_busy", {
+          en: "This time cannot be booked with these details. Choose another time or call us.",
+          ro: "Ora nu poate fi rezervată cu aceste date. Alegeți altă oră sau sunați-ne.",
+        });
+      }
       throw new AppError(409, "patient_busy", {
         en: "The patient already has an appointment at this time.",
         ro: "Pacientul are deja o programare la această oră.",
@@ -155,26 +178,52 @@ export async function book(
   });
 }
 
+async function refuseTooMany(db: Db, email: string, now: Date) {
+  const upcoming = await db.query<{ count: number }>(
+    `SELECT count(*)::int AS count
+     FROM appointments a JOIN patients p ON p.id = a.patient_id
+     WHERE lower(p.email) = lower($1) AND a.starts_at > $2
+       AND a.status IN ('awaiting_payment', 'confirmed')`,
+    [email.trim(), now],
+  );
+  if (upcoming.rows[0]!.count >= MAX_UPCOMING) {
+    throw new AppError(409, "too_many", {
+      en: "There are already many appointments with this email. Call us for another one.",
+      ro: "Există deja multe programări cu acest email. Sunați-ne pentru încă una.",
+    });
+  }
+}
+
+const noAppointment = () =>
+  notFound({ en: "This appointment does not exist.", ro: "Programarea nu există." });
+
 /**
- * Finds an appointment this person may work with. For anyone else it "does not exist":
+ * Finds an appointment this colleague may work with. For anyone else it "does not exist":
  * even the fact that somebody has an appointment is private.
  */
 export async function findAppointmentFor(db: Db, user: User, id: number): Promise<Appointment> {
   const appointment = await findAppointment(db, id);
   const allowed =
-    appointment &&
-    (user.role === "admin" ||
-      appointment.patientId === user.id ||
-      appointment.specialistUserId === user.id);
-  if (!allowed)
-    throw notFound({ en: "This appointment does not exist.", ro: "Programarea nu există." });
+    appointment && (user.role !== "specialist" || appointment.specialistUserId === user.id);
+  if (!allowed) throw noAppointment();
   return appointment;
 }
 
-export async function listForPatient(db: Db, patientId: number): Promise<Appointment[]> {
+/** Finds the appointment behind a patient's link. */
+export async function findAppointmentByKey(db: Db, key: string): Promise<Appointment> {
+  const result = await db.query<Appointment>(`${SELECT_APPOINTMENTS} WHERE a.key = $1`, [key]);
+  if (!result.rows[0]) throw noAppointment();
+  return result.rows[0];
+}
+
+/** Upcoming appointments of everyone who uses this email. */
+export async function listUpcoming(db: Db, email: string, now: Date): Promise<Appointment[]> {
   const result = await db.query<Appointment>(
-    `${SELECT_APPOINTMENTS} WHERE a.patient_id = $1 ORDER BY a.starts_at DESC LIMIT 200`,
-    [patientId],
+    `${SELECT_APPOINTMENTS}
+     WHERE lower(p.email) = lower($1) AND a.starts_at > $2
+       AND a.status IN ('awaiting_payment', 'confirmed')
+     ORDER BY a.starts_at`,
+    [email.trim(), now],
   );
   return result.rows;
 }
@@ -195,21 +244,21 @@ export async function listAgenda(
   return result.rows;
 }
 
+/** Cancels for a colleague, or for the patient when there is no user. */
 export async function cancel(
   pool: Pool,
-  user: User,
-  id: number,
+  { id, startsAt }: Appointment,
+  user: User | null,
   config: Config,
   now: Date,
 ): Promise<Appointment> {
   return inTransaction(pool, async (db) => {
-    const { patientId, startsAt } = await findAppointmentFor(db, user, id);
     // The conditions are part of the UPDATE, so two clicks at once cannot both succeed.
     const cancelled = await db.query(
       `UPDATE appointments
        SET status = 'cancelled', cancelled_at = $2, cancelled_by = $3, hold_expires_at = NULL
        WHERE id = $1 AND status IN ('awaiting_payment', 'confirmed') AND starts_at > $2`,
-      [id, now, user.id],
+      [id, now, user?.id ?? null],
     );
     if (cancelled.rowCount === 0) {
       throw new AppError(409, "cannot_cancel", {
@@ -218,7 +267,7 @@ export async function cancel(
       });
     }
 
-    const byPatient = user.id === patientId;
+    const byPatient = user === null;
     const early = Date.parse(startsAt) - now.getTime() >= FREE_CANCELLATION;
     if (!byPatient || early) {
       await db.query(

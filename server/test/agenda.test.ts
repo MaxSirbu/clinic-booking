@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import {
+  addPatient,
   addService,
   addSpecialist,
   addUser,
@@ -28,8 +29,8 @@ before(async () => {
   ionUser = await userOfSpecialist(clinic, ion);
   const maria = await addSpecialist(clinic, { name: "Maria", serviceIds: [massage] });
   mariaUser = await userOfSpecialist(clinic, maria);
-  ana = await addUser(clinic, "Ana");
-  mihai = await addUser(clinic, "Mihai");
+  ana = await addPatient(clinic, "Ana");
+  mihai = await addPatient(clinic, "Mihai");
   reception = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
@@ -38,9 +39,9 @@ beforeEach(async () => {
 });
 after(() => clinic.close());
 
-async function book(userId = ana, startsAt = TUESDAY_10AM): Promise<number> {
-  const body = { serviceId: massage, specialistId: ion, startsAt };
-  const response = await send(clinic, userId, "POST", "/api/appointments", body);
+async function book(patientId = ana, startsAt = TUESDAY_10AM): Promise<number> {
+  const body = { serviceId: massage, specialistId: ion, startsAt, patientId };
+  const response = await send(clinic, reception, "POST", "/api/appointments", body);
   assert.equal(response.statusCode, 201, response.body);
   return response.json().id;
 }
@@ -49,37 +50,26 @@ const cancel = (userId: number, id: number) =>
 const outcome = (userId: number, id: number, value: string) =>
   send(clinic, userId, "POST", `/api/appointments/${id}/outcome`, { outcome: value });
 
-test("patients see only their own appointments", async () => {
-  const id = await book();
-  const mine = (await send(clinic, ana, "GET", "/api/my-appointments")).json();
-  assert.deepEqual(
-    mine.map((a: { id: number }) => a.id),
-    [id],
-  );
-  assert.deepEqual((await send(clinic, mihai, "GET", "/api/my-appointments")).json(), []);
-});
-
 test("cancelling frees the time for someone else", async () => {
   const id = await book();
-  assert.equal((await cancel(ana, id)).json().status, "cancelled");
+  assert.equal((await cancel(reception, id)).json().status, "cancelled");
   await book(mihai);
 });
 
 test("only the people involved can cancel", async () => {
   const id = await book();
-  assert.equal((await cancel(mihai, id)).statusCode, 404);
   assert.equal((await cancel(mariaUser, id)).statusCode, 404);
   assert.equal((await cancel(ionUser, id)).statusCode, 200);
 });
 
 test("cannot cancel twice, or after the start", async () => {
   const id = await book();
-  const both = await Promise.all([cancel(ana, id), cancel(reception, id)]);
+  const both = await Promise.all([cancel(ionUser, id), cancel(reception, id)]);
   assert.deepEqual(both.map((r) => r.statusCode).sort(), [200, 409]);
 
   const second = await book();
   clinic.clock.now = new Date(TUESDAY_10AM);
-  assert.equal((await cancel(ana, second)).statusCode, 409);
+  assert.equal((await cancel(reception, second)).statusCode, 409);
 });
 
 test("the specialist notes the outcome, but only after the start", async () => {
@@ -87,7 +77,6 @@ test("the specialist notes the outcome, but only after the start", async () => {
   assert.equal((await outcome(ionUser, id, "completed")).statusCode, 409);
 
   clinic.clock.now = new Date("2027-03-02T09:00:00Z");
-  assert.equal((await outcome(ana, id, "completed")).statusCode, 403);
   assert.equal((await outcome(mariaUser, id, "completed")).statusCode, 404);
   assert.equal((await outcome(ionUser, id, "no_show")).json().status, "no_show");
   assert.equal((await outcome(ionUser, id, "completed")).json().status, "completed");
@@ -107,5 +96,5 @@ test("a specialist cannot open a colleague's agenda", async () => {
   await book();
   const url = `/api/agenda?from=2027-03-02&specialistId=${ion}`;
   assert.deepEqual((await send(clinic, mariaUser, "GET", url)).json(), []);
-  assert.equal((await send(clinic, ana, "GET", url)).statusCode, 403);
+  assert.equal((await send(clinic, null, "GET", url)).statusCode, 401);
 });

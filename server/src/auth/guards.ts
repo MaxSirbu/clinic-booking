@@ -33,6 +33,9 @@ export function allow(...roles: Role[]) {
   };
 }
 
+/** For the pages the reception works in. The administrator can use them too. */
+export const atReception = allow("reception", "admin");
+
 export function signedIn(request: FastifyRequest): User {
   if (!request.user)
     throw new AppError(401, "not_signed_in", {

@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
+import type { BookingView } from "../../../server/src/schemas.ts";
 import { useLanguage } from "../language.ts";
+import type { Texts } from "../texts/en.ts";
 
 type Line = { label: string; value: string | null };
+
+export const stampOf = (status: BookingView["status"], names: Texts["status"]) => ({
+  text: names[status],
+  bad: status === "cancelled" || status === "expired" || status === "no_show",
+});
 
 /** The paper card from the clinic's desk: printed labels, and values "written" in blue. */
 export function AppointmentCard(props: {

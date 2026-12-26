@@ -5,9 +5,11 @@ import { loadConfig } from "../src/config.ts";
 import { runJobs } from "../src/jobs.ts";
 import { createPaymentProvider } from "../src/payments/provider.ts";
 import {
+  addPatient,
   addService,
   addSpecialist,
   addUser,
+  bookOnline,
   type Clinic,
   MONDAY_8AM,
   openClinic,
@@ -27,8 +29,6 @@ const stripeConfig = loadConfig({
 let clinic: Clinic;
 let massage: number;
 let ion: number;
-let ana: number;
-let mihai: number;
 let admin: number;
 let pages = 0;
 
@@ -45,8 +45,6 @@ before(async () => {
   });
   massage = await addService(clinic, { name: "Massage", price: 40_000, deposit: 10_000 });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
-  ana = await addUser(clinic, "Ana");
-  mihai = await addUser(clinic, "Mihai");
   admin = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
@@ -57,28 +55,22 @@ beforeEach(async () => {
 });
 after(() => clinic.close());
 
-const tryToBook = (userId: number, extra = {}) =>
-  send(clinic, userId, "POST", "/api/appointments", {
-    serviceId: massage,
-    specialistId: ion,
-    startsAt: WEDNESDAY_10AM,
-    ...extra,
-  });
-const pay = (userId: number, id: number) =>
-  send(clinic, userId, "POST", `/api/appointments/${id}/pay`);
-const cancel = (userId: number, id: number) =>
-  send(clinic, userId, "POST", `/api/appointments/${id}/cancel`);
-const look = async (id: number) =>
-  (await send(clinic, admin, "GET", `/api/appointments/${id}`)).json();
+const tryToBook = (name: string) =>
+  bookOnline(clinic, name, { serviceId: massage, specialistId: ion, startsAt: WEDNESDAY_10AM });
+const withLink = (key: string, action: "pay" | "cancel") =>
+  clinic.app.inject({ method: "POST", url: `/api/bookings/${key}/${action}` });
+const look = async (key: string) => (await clinic.app.inject(`/api/bookings/${key}`)).json();
+const idOf = async (key: string): Promise<number> =>
+  (await clinic.pool.query("SELECT id FROM appointments WHERE key = $1", [key])).rows[0].id;
 
 /** Books and opens the payment page. */
-async function bookAndOpenPayment(userId = ana) {
-  const booked = await tryToBook(userId);
+async function bookAndOpenPayment() {
+  const booked = await tryToBook("Ana");
   assert.equal(booked.statusCode, 201, booked.body);
-  const { id } = booked.json();
-  const page = await pay(userId, id);
+  const { key } = booked.json();
+  const page = await withLink(key, "pay");
   assert.equal(page.statusCode, 200, page.body);
-  return { id, session: `cs_test_${pages}`, url: page.json().url };
+  return { key, session: `cs_test_${pages}`, url: page.json().url };
 }
 
 /** What Stripe sends us, signed the way Stripe signs it. */
@@ -102,12 +94,12 @@ function stripeSays(session: string, options: { status?: string; secret?: string
 }
 
 test("holds the time until the deposit is paid, then confirms once", async () => {
-  const { id, session } = await bookAndOpenPayment();
-  assert.equal((await look(id)).status, "awaiting_payment");
-  assert.equal((await tryToBook(mihai)).statusCode, 409);
+  const { key, session } = await bookAndOpenPayment();
+  assert.equal((await look(key)).status, "awaiting_payment");
+  assert.equal((await tryToBook("Mihai")).statusCode, 409);
 
   for (let i = 0; i < 3; i++) assert.equal((await stripeSays(session)).statusCode, 200);
-  const appointment = await look(id);
+  const appointment = await look(key);
   assert.equal(appointment.status, "confirmed");
   assert.equal(appointment.paymentStatus, "paid");
   assert.equal(appointment.holdExpiresAt, null);
@@ -120,47 +112,46 @@ test("holds the time until the deposit is paid, then confirms once", async () =>
 });
 
 test("asking for the payment page twice gives the same page", async () => {
-  const { id, url } = await bookAndOpenPayment();
-  assert.equal((await pay(ana, id)).json().url, url);
-  assert.equal((await pay(mihai, id)).statusCode, 404);
+  const { key, url } = await bookAndOpenPayment();
+  assert.equal((await withLink(key, "pay")).json().url, url);
 });
 
 test("ignores notifications that Stripe did not sign", async () => {
-  const { id, session } = await bookAndOpenPayment();
+  const { key, session } = await bookAndOpenPayment();
   assert.equal((await stripeSays(session, { secret: "whsec_forged" })).statusCode, 400);
-  assert.equal((await look(id)).status, "awaiting_payment");
+  assert.equal((await look(key)).status, "awaiting_payment");
 });
 
 test("does not confirm while the money is still on its way", async () => {
-  const { id, session } = await bookAndOpenPayment();
+  const { key, session } = await bookAndOpenPayment();
   await stripeSays(session, { status: "unpaid" });
-  assert.equal((await look(id)).status, "awaiting_payment");
+  assert.equal((await look(key)).status, "awaiting_payment");
 });
 
 test("an unpaid time becomes free again", async () => {
-  const { id } = await bookAndOpenPayment();
+  const { key } = await bookAndOpenPayment();
   clinic.clock.now = new Date(AFTER_THE_HOLD);
   await runJobs(clinic.ctx);
-  assert.equal((await look(id)).status, "expired");
-  assert.equal((await tryToBook(mihai)).statusCode, 201);
+  assert.equal((await look(key)).status, "expired");
+  assert.equal((await tryToBook("Mihai")).statusCode, 201);
 });
 
 test("a late payment brings the appointment back when the time is still free", async () => {
-  const { id, session } = await bookAndOpenPayment();
+  const { key, session } = await bookAndOpenPayment();
   clinic.clock.now = new Date(AFTER_THE_HOLD);
   await runJobs(clinic.ctx);
   await stripeSays(session);
-  assert.equal((await look(id)).status, "confirmed");
+  assert.equal((await look(key)).status, "confirmed");
 });
 
 test("a late payment is returned when someone else took the time", async () => {
-  const { id, session } = await bookAndOpenPayment();
+  const { key, session } = await bookAndOpenPayment();
   clinic.clock.now = new Date(AFTER_THE_HOLD);
   await runJobs(clinic.ctx);
-  await tryToBook(mihai);
+  await tryToBook("Mihai");
   assert.equal((await stripeSays(session)).statusCode, 200);
 
-  const appointment = await look(id);
+  const appointment = await look(key);
   assert.equal(appointment.status, "expired");
   assert.equal(appointment.paymentStatus, "refund_due");
   await runJobs(clinic.ctx);
@@ -169,44 +160,52 @@ test("a late payment is returned when someone else took the time", async () => {
 
 describe("the deposit after a cancellation", () => {
   async function paidAppointment() {
-    const { id, session } = await bookAndOpenPayment();
+    const { key, session } = await bookAndOpenPayment();
     await stripeSays(session);
-    return id;
+    return key;
   }
 
   test("is returned when the patient cancels a day before", async () => {
-    const id = await paidAppointment();
-    assert.equal((await cancel(ana, id)).json().paymentStatus, "refund_due");
+    const key = await paidAppointment();
+    assert.equal((await withLink(key, "cancel")).json().paymentStatus, "refund_due");
 
+    const id = await idOf(key);
     const due = (await send(clinic, admin, "GET", "/api/admin/refunds")).json();
     assert.deepEqual(
       due.map((a: { id: number }) => a.id),
       [id],
     );
     await send(clinic, admin, "POST", `/api/admin/refunds/${id}`);
-    assert.equal((await look(id)).paymentStatus, "refunded");
+    assert.equal((await look(key)).paymentStatus, "refunded");
     assert.equal((await send(clinic, admin, "POST", `/api/admin/refunds/${id}`)).statusCode, 404);
   });
 
   test("is kept when the patient cancels later than that", async () => {
-    const id = await paidAppointment();
+    const key = await paidAppointment();
     clinic.clock.now = new Date("2027-03-02T08:00:01Z");
-    assert.equal((await cancel(ana, id)).json().paymentStatus, "paid");
+    assert.equal((await withLink(key, "cancel")).json().paymentStatus, "paid");
   });
 
   test("is always returned when the clinic cancels", async () => {
-    const id = await paidAppointment();
+    const id = await idOf(await paidAppointment());
     clinic.clock.now = new Date("2027-03-03T07:00:00Z");
-    assert.equal((await cancel(admin, id)).json().paymentStatus, "refund_due");
+    const cancelled = await send(clinic, admin, "POST", `/api/appointments/${id}/cancel`);
+    assert.equal(cancelled.json().paymentStatus, "refund_due");
   });
 });
 
 test("the reception books without an online deposit", async () => {
-  assert.equal((await tryToBook(admin, { patientId: ana })).json().status, "confirmed");
+  const booked = await send(clinic, admin, "POST", "/api/appointments", {
+    serviceId: massage,
+    specialistId: ion,
+    startsAt: WEDNESDAY_10AM,
+    patientId: await addPatient(clinic, "Victor"),
+  });
+  assert.equal(booked.json().status, "confirmed");
 });
 
-test("the demo page exists only in demo mode, and only for the right patient", async () => {
-  const missing = await send(clinic, ana, "POST", "/api/demo-payments/x");
+test("the demo page exists only in demo mode, and leads back to the appointment", async () => {
+  const missing = await send(clinic, null, "POST", "/api/demo-payments/x");
   assert.equal(missing.statusCode, 404);
 
   const demo = await openClinic({
@@ -215,16 +214,14 @@ test("the demo page exists only in demo mode, and only for the right patient", a
   try {
     const service = await addService(demo, { name: "Massage", deposit: 5_000 });
     const specialist = await addSpecialist(demo, { name: "Ion", serviceIds: [service] });
-    const patient = await addUser(demo, "Ana");
-    const other = await addUser(demo, "Mihai");
     const body = { serviceId: service, specialistId: specialist, startsAt: WEDNESDAY_10AM };
-    const { id } = (await send(demo, patient, "POST", "/api/appointments", body)).json();
-    const { url } = (await send(demo, patient, "POST", `/api/appointments/${id}/pay`)).json();
+    const { key } = (await bookOnline(demo, "Ana", body)).json();
+    const { url } = (await send(demo, null, "POST", `/api/bookings/${key}/pay`)).json();
     const payUrl = `/api/demo-payments/${url.split("/").at(-1)}`;
 
-    assert.equal((await send(demo, other, "POST", payUrl)).statusCode, 404);
-    assert.deepEqual((await send(demo, patient, "POST", payUrl)).json(), { appointmentId: id });
-    const after = await send(demo, patient, "GET", `/api/appointments/${id}`);
+    assert.equal((await send(demo, null, "POST", "/api/demo-payments/x")).statusCode, 404);
+    assert.deepEqual((await send(demo, null, "POST", payUrl)).json(), { key });
+    const after = await send(demo, null, "GET", `/api/bookings/${key}`);
     assert.equal(after.json().status, "confirmed");
   } finally {
     await demo.close();

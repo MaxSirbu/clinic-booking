@@ -4,9 +4,14 @@ import { inTransaction, type Pool } from "./pool.ts";
 const FOLDER = new URL("../../migrations/", import.meta.url);
 const LOCK_ID = 727_001;
 
-/** Applies the migration files that this database has not seen yet, in order. */
-export async function migrate(pool: Pool): Promise<string[]> {
-  const files = (await readdir(FOLDER)).filter((name) => name.endsWith(".sql")).sort();
+/**
+ * Applies the migration files that this database has not seen yet, in order.
+ * Tests stop at an older one, to see what a newer one does with real data.
+ */
+export async function migrate(pool: Pool, last = "~"): Promise<string[]> {
+  const files = (await readdir(FOLDER))
+    .filter((name) => name.endsWith(".sql") && name <= last)
+    .sort();
 
   return inTransaction(pool, async (db) => {
     // Two servers starting together must not run the same migration twice.

@@ -14,14 +14,13 @@ export function useWayBack(): (user: UserView) => string {
   const back = useLocation().state as WayBack | null;
   return (user) => {
     if (back && (back.ownerId ?? user.id) === user.id) return back.page;
-    return user.role === "patient" ? "/appointments" : "/agenda";
+    return "/agenda";
   };
 }
 
 export function SignIn() {
   const { t } = useLanguage();
   const me = useMe();
-  const location = useLocation();
   const wayBack = useWayBack();
   const queryClient = useQueryClient();
 
@@ -37,6 +36,9 @@ export function SignIn() {
   if (me) return <Navigate to={wayBack(me)} replace />;
   return (
     <Page title={t.menu.signIn} narrow>
+      <p>
+        {t.signIn.forWhom} <Link to="/">{t.signIn.book}</Link>
+      </p>
       <form onSubmit={onSubmit(signIn.mutate)}>
         <Field label={t.email} name="email" type="email" autoComplete="email" required />
         <Field
@@ -53,12 +55,6 @@ export function SignIn() {
       </form>
       <p>
         <Link to="/forgot-password">{t.signIn.forgot}</Link>
-      </p>
-      <p>
-        {t.signIn.firstTime}{" "}
-        <Link to="/register" state={location.state}>
-          {t.signIn.register}
-        </Link>
       </p>
     </Page>
   );

@@ -1,18 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
-import type { AppointmentView, PatientView } from "../../../server/src/schemas.ts";
+import { Navigate, useNavigate } from "react-router";
+import type { AppointmentView, BookingView, PatientView } from "../../../server/src/schemas.ts";
 import { ApiError, api } from "../api.ts";
 import { AppointmentCard } from "../components/AppointmentCard.tsx";
-import { Failure, ListState } from "../components/form.tsx";
+import { Area, Failure, ListState, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
+import { PatientFields, readPatient } from "../components/PatientFields.tsx";
 import { PatientPicker } from "../components/PatientPicker.tsx";
 import { WeekPicker } from "../components/WeekPicker.tsx";
 import { type Draft, EMPTY, useDraft } from "../draft.ts";
 import { useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
 import { useClinic, useMe, useServices, useSpecialists } from "../queries.ts";
-import type { WayBack } from "./SignIn.tsx";
 
 export function Booking() {
   const clinic = useClinic();
@@ -43,33 +43,41 @@ export function Booking() {
       : candidates?.find((person) => person.id === draft.specialistId);
   const startsAt = service && specialist ? draft.startsAt : null;
 
-  const byReception = me?.role === "admin";
+  const byReception = me !== null;
   const deposit =
     service && clinic.depositsOnline && !byReception && service.depositCents > 0
       ? service.depositCents
       : 0;
 
   const confirm = useMutation({
-    mutationFn: () =>
-      api<AppointmentView>("POST", "/appointments", {
-        serviceId: service?.id,
-        specialistId: specialist?.id,
-        startsAt,
-        patientId: byReception ? patient?.id : undefined,
-      }),
-    onSuccess: async (appointment) => {
+    mutationFn: async (form: FormData) => {
+      const choice = { serviceId: service?.id, specialistId: specialist?.id, startsAt };
+      if (byReception) {
+        const body = { ...choice, patientId: patient?.id };
+        const { id } = await api<AppointmentView>("POST", "/appointments", body);
+        return { page: `/appointments/${id}`, unpaid: null };
+      }
+      const { key, status } = await api<BookingView>("POST", "/bookings", {
+        ...choice,
+        patient: readPatient(form),
+        note: text(form, "note"),
+        consent: form.has("consent"),
+      });
+      return { page: `/appointment/${key}`, unpaid: status === "awaiting_payment" ? key : null };
+    },
+    onSuccess: async (booked) => {
       setDraft(EMPTY);
       queryClient.invalidateQueries({ queryKey: ["appointments"] });
-      if (appointment.status === "awaiting_payment") {
+      if (booked.unpaid) {
         try {
-          const page = await api<{ url: string }>("POST", `/appointments/${appointment.id}/pay`);
+          const page = await api<{ url: string }>("POST", `/bookings/${booked.unpaid}/pay`);
           window.location.assign(page.url);
           return;
         } catch {
           // The time is held; the next page has a button to try the payment again.
         }
       }
-      navigate(`/appointments/${appointment.id}`);
+      navigate(booked.page);
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === "slot_taken") {
@@ -157,6 +165,25 @@ export function Booking() {
               />
             </section>
           )}
+
+          {startsAt && (
+            <form id="details" className="details" onSubmit={onSubmit(confirm.mutate)}>
+              <h2>{byReception ? t.booking.forWhom : t.contact.title}</h2>
+              {byReception ? (
+                <PatientPicker value={patient} onChange={setPatient} />
+              ) : (
+                <>
+                  {clinic.demo && <p className="notice">{t.contact.demo}</p>}
+                  <PatientFields />
+                  <Area label={t.contact.noteOptional} name="note" maxLength={500} />
+                  <label className="check">
+                    <input type="checkbox" name="consent" required />
+                    {t.contact.consent}
+                  </label>
+                </>
+              )}
+            </form>
+          )}
         </div>
 
         <aside>
@@ -173,23 +200,15 @@ export function Booking() {
             {deposit > 0 && (
               <p>{t.booking.deposit(format.money(deposit), clinic.freeCancellationHours)}</p>
             )}
-            {byReception && startsAt && <PatientPicker value={patient} onChange={setPatient} />}
             <Failure error={confirm.error} />
-            {startsAt && !me && (
-              <Link className="button" to="/sign-in" state={{ page: "/" } satisfies WayBack}>
-                {t.booking.signInAndConfirm}
-              </Link>
-            )}
-            {(!startsAt || me) && (
-              <button
-                type="button"
-                className="button"
-                disabled={!startsAt || confirm.isPending || (byReception && !patient)}
-                onClick={() => confirm.mutate()}
-              >
-                {deposit > 0 ? t.booking.continueToPayment : t.booking.confirm}
-              </button>
-            )}
+            <button
+              type="submit"
+              form="details"
+              className="button"
+              disabled={!startsAt || confirm.isPending || (byReception && !patient)}
+            >
+              {deposit > 0 ? t.booking.continueToPayment : t.booking.confirm}
+            </button>
           </AppointmentCard>
         </aside>
       </div>
