@@ -7,6 +7,9 @@ import { useLanguage } from "./language.ts";
 import { Agenda } from "./pages/Agenda.tsx";
 import { AppointmentPage } from "./pages/AppointmentPage.tsx";
 import { Emails } from "./pages/admin/Emails.tsx";
+import { Finance } from "./pages/admin/Finance.tsx";
+import { Packages } from "./pages/admin/Packages.tsx";
+import { Payroll } from "./pages/admin/Payroll.tsx";
 import { Refunds } from "./pages/admin/Refunds.tsx";
 import { Services } from "./pages/admin/Services.tsx";
 import { SpecialistPage } from "./pages/admin/SpecialistPage.tsx";
@@ -101,6 +104,9 @@ export function App() {
           <Route path="services" element={<Services />} />
           <Route path="specialists" element={<Specialists />} />
           <Route path="specialists/:id" element={<SpecialistPage />} />
+          <Route path="finance" element={<Finance />} />
+          <Route path="payroll" element={<Payroll />} />
+          <Route path="packages" element={<Packages />} />
           <Route path="refunds" element={<Refunds />} />
           <Route path="emails" element={<Emails />} />
         </Route>

@@ -1,8 +1,10 @@
 import type { Context } from "../app.ts";
-import { type Db, inTransaction } from "../db/pool.ts";
+import type { User } from "../auth/sessions.ts";
+import { type Db, inTransaction, type Pool } from "../db/pool.ts";
 import { queueEmail } from "../email/outbox.ts";
 import { bookingConfirmed, paidTooLate } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
+import { writeEntry } from "../money/ledger.ts";
 import { type Appointment, findAppointment } from "../scheduling/appointments.ts";
 import { noteChange } from "../scheduling/history.ts";
 import { PAYMENT_TIME } from "../scheduling/rules.ts";
@@ -81,12 +83,16 @@ export async function recordPayment({ pool, config, now }: Context, sessionId: s
     // Cancelling locks the appointment first and the payment second. The same order here
     // means the two can never wait for each other forever.
     await db.query("SELECT 1 FROM appointments WHERE id = $1 FOR UPDATE", [id]);
-    const paid = await db.query(
+    const paid = await db.query<{ amountCents: number }>(
       `UPDATE payments SET status = 'paid', paid_at = $2
-       WHERE appointment_id = $1 AND status = 'pending'`,
+       WHERE appointment_id = $1 AND status = 'pending'
+       RETURNING amount_cents AS "amountCents"`,
       [id, now()],
     );
-    if (paid.rowCount === 0) return; // This message was already handled.
+    const deposit = paid.rows[0];
+    if (!deposit) return; // This message was already handled.
+    const entry = { ...deposit, method: "online", appointmentId: id, user: null } as const;
+    await writeEntry(db, { kind: "income", category: "deposit", ...entry }, now());
 
     await noteChange(db, id, "paid", "patient", now());
     const confirmed = await confirm(db, id, now());
@@ -132,11 +138,17 @@ export async function expireUnpaid(db: Db, now: Date) {
 }
 
 /** The reception returns the money at the provider, then notes it here. */
-export async function markRefunded(db: Db, appointmentId: number) {
-  const updated = await db.query(
-    "UPDATE payments SET status = 'refunded' WHERE appointment_id = $1 AND status = 'refund_due'",
-    [appointmentId],
-  );
-  if (updated.rowCount === 0)
-    throw notFound({ en: "There is no refund to make.", ro: "Nu există o returnare de făcut." });
+export async function markRefunded(pool: Pool, appointmentId: number, user: User, now: Date) {
+  await inTransaction(pool, async (db) => {
+    const updated = await db.query<{ amountCents: number }>(
+      `UPDATE payments SET status = 'refunded'
+       WHERE appointment_id = $1 AND status = 'refund_due' RETURNING amount_cents AS "amountCents"`,
+      [appointmentId],
+    );
+    const refund = updated.rows[0];
+    if (!refund)
+      throw notFound({ en: "There is no refund to make.", ro: "Nu există o returnare de făcut." });
+    const entry = { ...refund, method: "online", appointmentId, user } as const;
+    await writeEntry(db, { kind: "expense", category: "refund", ...entry }, now);
+  });
 }

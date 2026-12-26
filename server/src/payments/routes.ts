@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import type { App, Context } from "../app.ts";
-import { atReception } from "../auth/guards.ts";
+import { atReception, signedIn } from "../auth/guards.ts";
 import { notFound } from "../errors.ts";
 import { listRefundsDue } from "../scheduling/appointments.ts";
 import { AppointmentView, IdParams } from "../schemas.ts";
@@ -35,7 +35,7 @@ export function paymentRoutes(app: App, ctx: Context) {
       },
     },
     async (request, reply) => {
-      await markRefunded(pool, request.params.id);
+      await markRefunded(pool, request.params.id, signedIn(request), ctx.now());
       return reply.code(204).send(null);
     },
   );

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { AppointmentView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { AppointmentCard, stampOf } from "../components/AppointmentCard.tsx";
+import { Bill } from "../components/Bill.tsx";
 import { Confirm } from "../components/Confirm.tsx";
 import { DepositNote } from "../components/DepositNote.tsx";
 import { Failure, ListState } from "../components/form.tsx";
@@ -43,7 +44,10 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
   };
   const cancel = useMutation({
     mutationFn: () => api("POST", `/appointments/${a.id}/cancel`),
-    onSettled: refresh,
+    onSettled: () => {
+      refresh();
+      queryClient.invalidateQueries({ queryKey: ["money"] });
+    },
   });
   const record = useMutation({
     mutationFn: (outcome: "completed" | "no_show") =>
@@ -60,7 +64,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
     { label: t.specialist, value: a.specialistName },
     ...(a.roomName ? [{ label: t.appointment.room, value: a.roomName }] : []),
     ...(a.address ? [{ label: t.address, value: a.address }] : []),
-    { label: t.price, value: format.money(a.priceCents) },
+    { label: t.price, value: format.money(a.priceCents - a.discountCents) },
   ];
 
   return (
@@ -123,6 +127,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
           </Confirm>
         )}
       </div>
+      {me?.role !== "specialist" && <Bill appointment={a} />}
       <Treatment key={a.id} appointment={a} />
       {changes.data && (
         <section className="part">

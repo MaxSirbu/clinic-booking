@@ -204,6 +204,21 @@ test("the reception books without an online deposit", async () => {
   assert.equal(booked.json().status, "confirmed");
 });
 
+test("a deposit and its refund are written in the accounts", async () => {
+  const { key, session } = await bookAndOpenPayment();
+  await stripeSays(session);
+  await stripeSays(session); // The same message again must not count twice.
+  await withLink(key, "cancel");
+  const [refund] = (await send(clinic, admin, "GET", "/api/admin/refunds")).json();
+  await send(clinic, admin, "POST", `/api/admin/refunds/${refund.id}`);
+  const url = "/api/admin/ledger?from=2027-03-01&to=2027-03-01";
+  const report = (await send(clinic, admin, "GET", url)).json();
+  assert.deepEqual([report.incomeCents, report.expenseCents], [10_000, 10_000]);
+  assert.deepEqual(report.byMethod, [
+    { method: "online", incomeCents: 10_000, expenseCents: 10_000 },
+  ]);
+});
+
 test("the demo page exists only in demo mode, and leads back to the appointment", async () => {
   const missing = await send(clinic, null, "POST", "/api/demo-payments/x");
   assert.equal(missing.statusCode, 404);

@@ -7,6 +7,7 @@ import { Confirm } from "../components/Confirm.tsx";
 import { Area, Failure, Field, ListState, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
 import { PatientFields, readPatient } from "../components/PatientFields.tsx";
+import { PatientPackages } from "../components/PatientPackages.tsx";
 import { useLanguage } from "../language.ts";
 import { useMe, usePatient } from "../queries.ts";
 
@@ -25,6 +26,7 @@ export function PatientPage() {
             <Details key={card.id} card={card} />
           </div>
           <div>
+            <PatientPackages card={card} />
             <section>
               <h2>{t.patients.appointments}</h2>
               {card.appointments.length === 0 && <p className="muted">{t.patients.none}</p>}

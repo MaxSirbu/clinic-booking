@@ -135,6 +135,26 @@ a {
   margin-left: auto;
 }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding: 0.25rem clamp(1rem, 4vw, 3rem);
+  background: var(--mist);
+}
+.tabs a {
+  padding: 0.4rem 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.tabs a:hover {
+  color: var(--pen);
+}
+.tabs a.active {
+  font-weight: 700;
+  color: var(--pen);
+}
+
 /* Pages */
 .page {
   max-width: 76rem;
@@ -559,7 +579,7 @@ legend {
 .filters > * {
   margin-bottom: 1rem;
 }
-.filters > .field:first-child {
+.filters > .field:has([type="search"]) {
   flex: 1 1 16rem;
 }
 .table {
@@ -589,6 +609,44 @@ td.number:not(:last-child) {
 }
 td a {
   font-weight: 650;
+}
+.button.quiet[aria-pressed="true"] {
+  background: var(--pen-pale);
+}
+.crossed td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3.5rem;
+  margin: 0.5rem 0 1.5rem;
+}
+.figures dt {
+  color: var(--muted);
+}
+.figures dd {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 750;
+}
+.sums {
+  margin: 0 0 1rem;
+}
+.sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+.sums dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.sums .total {
+  font-weight: 750;
+  border-top: 1px solid var(--line);
 }
 .history {
   margin: 0;
@@ -751,7 +809,7 @@ dialog::backdrop {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
   gap: 3rem;
 }
-.sections section + section {
+.sections > * > section + section {
   margin-top: 3rem;
 }
 .fields {

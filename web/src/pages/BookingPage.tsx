@@ -57,7 +57,7 @@ function Details({ booking: a }: { booking: BookingView }) {
           { label: t.service, value: pick(a.serviceName, a.serviceNameEn) },
           { label: t.specialist, value: a.specialistName },
           ...(a.address ? [{ label: t.address, value: a.address }] : []),
-          { label: t.price, value: format.money(a.priceCents) },
+          { label: t.price, value: format.money(a.priceCents - a.discountCents) },
         ]}
         stamp={stampOf(a.status, t.status)}
       >

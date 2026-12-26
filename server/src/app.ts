@@ -15,6 +15,7 @@ import type { Mailer } from "./email/outbox.ts";
 import { emailRoutes } from "./email/routes.ts";
 import { handleError } from "./errors.ts";
 import { identifyLanguage } from "./language.ts";
+import { billRoutes, financeRoutes } from "./money/routes.ts";
 import { patientRoutes } from "./patients/routes.ts";
 import type { PaymentProvider } from "./payments/provider.ts";
 import { paymentRoutes } from "./payments/routes.ts";
@@ -76,6 +77,8 @@ export async function buildApp(ctx: Context): Promise<App> {
   schedulingRoutes(app, ctx);
   calendarRoutes(app, ctx);
   paymentRoutes(app, ctx);
+  billRoutes(app, ctx);
+  financeRoutes(app, ctx);
   adminRoomRoutes(app, ctx);
   adminServiceRoutes(app, ctx);
   adminSpecialistRoutes(app, ctx);

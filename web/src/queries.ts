@@ -4,12 +4,16 @@ import type {
   AdminSpecialistView,
   AppointmentChange,
   AppointmentView,
+  BillView,
   BookingView,
   ClinicView,
   EmailView,
   FreeTimes,
+  LedgerReport,
+  PackageView,
   PatientCard,
   PatientList,
+  PayrollRow,
   RoomView,
   ServiceView,
   SpecialistView,
@@ -88,6 +92,32 @@ export const useVisitHistory = (appointmentId: number) =>
   useQuery({
     queryKey: ["patients", "history", appointmentId],
     queryFn: () => api<VisitHistory>("GET", `/appointments/${appointmentId}/patient`),
+  });
+
+export const useBill = (appointmentId: number) =>
+  useQuery({
+    queryKey: ["money", "bill", appointmentId],
+    queryFn: () => api<BillView>("GET", `/appointments/${appointmentId}/bill`),
+  });
+
+export const usePackages = () =>
+  useQuery({
+    queryKey: ["money", "packages"],
+    queryFn: () => api<PackageView[]>("GET", "/admin/packages"),
+  });
+
+export const useLedger = ({ from, to }: { from: string; to: string }) =>
+  useQuery({
+    queryKey: ["money", "ledger", from, to],
+    queryFn: () => api<LedgerReport>("GET", `/admin/ledger?from=${from}&to=${to}`),
+    placeholderData: (previous) => previous,
+  });
+
+export const usePayroll = (until: string) =>
+  useQuery({
+    queryKey: ["money", "payroll", until],
+    queryFn: () => api<PayrollRow[]>("GET", `/admin/payroll?until=${until}`),
+    placeholderData: (previous) => previous,
   });
 
 export const useWaitingList = () =>

@@ -3,6 +3,7 @@ import type { App, Context } from "../app.ts";
 import { allow, atReception, signedIn } from "../auth/guards.ts";
 import { writeCsv } from "../csv.ts";
 import { AppError, isUniqueViolation } from "../errors.ts";
+import { packagesOf } from "../money/packages.ts";
 import { findAppointmentFor, listForPatient } from "../scheduling/appointments.ts";
 import {
   Id,
@@ -109,6 +110,7 @@ export function patientRoutes(app: App, { pool, now }: Context) {
       return {
         ...(await findCard(pool, id)),
         appointments: await listForPatient(pool, id),
+        packages: await packagesOf(pool, id),
       };
     },
   );

@@ -3,6 +3,7 @@ import { type ReactNode, useRef } from "react";
 /** A button that asks once more before doing something that cannot be undone. */
 export function Confirm(props: {
   button: string;
+  className?: string;
   question: string;
   yes: string;
   no: string;
@@ -15,7 +16,7 @@ export function Confirm(props: {
     <>
       <button
         type="button"
-        className="button danger"
+        className={props.className ?? "button danger"}
         disabled={props.disabled}
         onClick={() => dialog.current?.showModal()}
       >

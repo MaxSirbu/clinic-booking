@@ -6,6 +6,9 @@ export const IdParams = Type.Object({ id: Id });
 export const Instant = Type.String({ format: "date-time" });
 export const LocalDate = Type.String({ format: "date" });
 
+/** An amount in the smallest unit: 100 for 1 leu. */
+export const Money = Type.Integer({ minimum: 1, maximum: 100_000_000 });
+
 export const Language = Type.Union([Type.Literal("en"), Type.Literal("ro")]);
 
 export const Email = Type.String({ format: "email", maxLength: 254 });
@@ -83,6 +86,7 @@ export const BookingView = Type.Object({
     Type.Literal("expired"),
   ]),
   priceCents: Type.Integer(),
+  discountCents: Type.Integer(),
   depositCents: Type.Integer(),
   holdExpiresAt: Type.Union([Instant, Type.Null()]),
   paymentStatus: Type.Union([
@@ -199,6 +203,94 @@ export const PatientList = Type.Object({
   tags: Type.Array(Type.String(), { description: "Every tag in use" }),
 });
 
+/** How money changes hands at the clinic. */
+export const DeskMethod = Type.Enum(["cash", "card", "transfer"]);
+/** What can be written in the accounts by hand. The rest comes from visits and salaries. */
+export const ManualCategory = Type.Enum(["rent", "supplies", "marketing", "taxes", "other"]);
+
+export const LedgerEntry = Type.Object({
+  id: Id,
+  kind: Type.Enum(["income", "expense"]),
+  category: Type.Enum([
+    "visit",
+    "deposit",
+    "refund",
+    "package",
+    "salary",
+    "rent",
+    "supplies",
+    "marketing",
+    "taxes",
+    "other",
+  ]),
+  method: Type.Enum(["cash", "card", "transfer", "online"]),
+  amountCents: Type.Integer(),
+  note: Type.String(),
+  appointmentId: Type.Union([Id, Type.Null()]),
+  patientName: Type.Union([Type.String(), Type.Null()]),
+  specialistName: Type.Union([Type.String(), Type.Null()]),
+  userName: Type.Union([Type.String(), Type.Null()]),
+  happenedAt: Instant,
+  voided: Type.Boolean({ description: "Crossed out as a mistake, so it does not count" }),
+});
+
+const Totals = { incomeCents: Type.Integer(), expenseCents: Type.Integer() };
+export const LedgerReport = Type.Object({
+  ...Totals,
+  byMethod: Type.Array(Type.Object({ method: LedgerEntry.properties.method, ...Totals })),
+  byCategory: Type.Array(Type.Object({ category: LedgerEntry.properties.category, ...Totals })),
+  entries: Type.Array(LedgerEntry),
+});
+
+export const PackageInput = Type.Object({
+  name: Type.String({ minLength: 2, maxLength: 100, pattern: "\\S" }),
+  serviceId: Id,
+  visits: Type.Integer({ minimum: 2, maximum: 100 }),
+  priceCents: Type.Integer({ minimum: 0, maximum: 100_000_000 }),
+  validDays: Type.Integer({ minimum: 1, maximum: 1095 }),
+  active: Type.Boolean(),
+});
+export const PackageView = Type.Object({
+  id: Id,
+  ...PackageInput.properties,
+  serviceName: Type.String(),
+  serviceNameEn: Type.String(),
+});
+
+/** A package that somebody bought. */
+export const PatientPackage = Type.Object({
+  id: Id,
+  name: Type.String(),
+  serviceId: Id,
+  visits: Type.Integer(),
+  used: Type.Integer(),
+  priceCents: Type.Integer(),
+  soldAt: Instant,
+  expiresOn: LocalDate,
+});
+
+export const BillView = Type.Object({
+  priceCents: Type.Integer(),
+  discountCents: Type.Integer(),
+  paidCents: Type.Integer(),
+  dueCents: Type.Integer(),
+  package: Type.Union([PatientPackage, Type.Null()], { description: "What pays for the visit" }),
+  usable: Type.Array(PatientPackage, { description: "Packages that could pay for it" }),
+  entries: Type.Array(LedgerEntry),
+});
+
+export const PayrollRow = Type.Object({
+  specialistId: Id,
+  name: Type.String(),
+  percent: Type.Integer(),
+  fixedCents: Type.Integer(),
+  visits: Type.Integer({
+    description: "Completed visits that were not paid to the specialist yet",
+  }),
+  valueCents: Type.Integer(),
+  earnedCents: Type.Integer(),
+});
+
 export const PatientCard = Type.Object({
   id: Id,
   firstName: Type.String(),
@@ -209,6 +301,7 @@ export const PatientCard = Type.Object({
   tags: Type.Array(Type.String()),
   createdAt: Instant,
   appointments: Type.Array(AppointmentView),
+  packages: Type.Array(PatientPackage),
 });
 
 /** What whoever treats a patient has to know. */
@@ -273,6 +366,13 @@ export type PatientUpdate = Static<typeof PatientUpdate>;
 export type PatientRow = Static<typeof PatientRow>;
 export type PatientList = Static<typeof PatientList>;
 export type PatientCard = Static<typeof PatientCard>;
+export type LedgerEntry = Static<typeof LedgerEntry>;
+export type LedgerReport = Static<typeof LedgerReport>;
+export type PackageInput = Static<typeof PackageInput>;
+export type PackageView = Static<typeof PackageView>;
+export type PatientPackage = Static<typeof PatientPackage>;
+export type BillView = Static<typeof BillView>;
+export type PayrollRow = Static<typeof PayrollRow>;
 export type VisitHistory = Static<typeof VisitHistory>;
 export type EmailView = Static<typeof EmailView>;
 export type ClinicView = Static<typeof ClinicView>;

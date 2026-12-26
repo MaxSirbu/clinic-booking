@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import type { Language } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { clearDraft } from "../draft.ts";
@@ -23,12 +23,25 @@ const LINKS = {
     ["/", "newAppointment"],
     ["/patients", "patients"],
     ["/waiting-list", "waitingList"],
-    ["/admin/specialists", "specialists"],
-    ["/admin/services", "services"],
-    ["/admin/refunds", "refunds"],
-    ["/admin/emails", "emails"],
+    ["/admin/finance", "money"],
+    ["/admin/specialists", "clinic"],
   ],
 } as const;
+
+/** Pages that belong together, shown as a second row. The first one is in the main menu. */
+const SECTIONS = [
+  [
+    ["/admin/finance", "finance"],
+    ["/admin/payroll", "payroll"],
+    ["/admin/packages", "packages"],
+    ["/admin/refunds", "refunds"],
+  ],
+  [
+    ["/admin/specialists", "specialists"],
+    ["/admin/services", "services"],
+    ["/admin/emails", "emails"],
+  ],
+] as const;
 
 export function Layout() {
   const clinic = useClinic();
@@ -36,6 +49,11 @@ export function Layout() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { pathname } = useLocation();
+  const section =
+    me?.role === "admin"
+      ? SECTIONS.find((pages) => pages.some(([path]) => pathname.startsWith(path)))
+      : undefined;
 
   const signOut = useMutation({
     mutationFn: () => api("POST", "/auth/logout"),
@@ -63,7 +81,12 @@ export function Layout() {
         </Link>
         <nav aria-label={t.menu.label}>
           {LINKS[me?.role ?? "visitor"].map(([to, label]) => (
-            <NavLink key={to} to={to} end>
+            <NavLink
+              key={to}
+              to={to}
+              end
+              className={({ isActive }) => (isActive || section?.[0][0] === to ? "active" : "")}
+            >
               {t.menu[label]}
             </NavLink>
           ))}
@@ -82,6 +105,15 @@ export function Layout() {
           )}
         </div>
       </header>
+      {section && (
+        <nav className="tabs" aria-label={t.menu.section}>
+          {section.map(([to, label]) => (
+            <NavLink key={to} to={to}>
+              {t.menu[label]}
+            </NavLink>
+          ))}
+        </nav>
+      )}
       <div id="content">
         <Outlet />
       </div>

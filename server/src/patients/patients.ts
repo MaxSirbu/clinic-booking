@@ -104,7 +104,7 @@ const noPatient = () =>
   notFound({ en: "This patient does not exist.", ro: "Pacientul nu există." });
 
 export async function findCard(db: Db, id: number) {
-  const result = await db.query<Omit<PatientCard, "appointments">>(
+  const result = await db.query<Omit<PatientCard, "appointments" | "packages">>(
     `SELECT id, first_name AS "firstName", last_name AS "lastName", email, phone, notes, tags,
             created_at AS "createdAt"
      FROM patients WHERE id = $1 AND erased_at IS NULL`,

@@ -24,6 +24,7 @@ export type Appointment = {
   busyUntil: string;
   status: AppointmentStatus;
   priceCents: number;
+  discountCents: number;
   depositCents: number;
   holdExpiresAt: string | null;
   paymentStatus: "pending" | "paid" | "refund_due" | "refunded" | null;
@@ -53,6 +54,7 @@ const SELECT_APPOINTMENTS = `
          a.ends_at       AS "endsAt",
          a.busy_until    AS "busyUntil",
          a.price_cents   AS "priceCents",
+         a.discount_cents AS "discountCents",
          a.deposit_cents AS "depositCents",
          a.hold_expires_at AS "holdExpiresAt",
          a.patient_note  AS "patientNote",
@@ -351,12 +353,13 @@ export async function recordOutcome(
     const updated = await db.query(
       `UPDATE appointments SET status = $2
        WHERE id = $1 AND status IN ('confirmed', 'completed', 'no_show')
-         AND status <> $2 AND starts_at <= $3`,
+         AND status <> $2 AND starts_at <= $3 AND payout_id IS NULL`,
       [id, outcome, now],
     );
     const appointment = (await findAppointment(db, id))!;
     if (updated.rowCount === 1) await noteChange(db, id, outcome, user, now);
     else if (appointment.status !== outcome) {
+      await refuseAfterSalary(db, id);
       throw new AppError(409, "not_started", {
         en: "Attendance is noted after the start time.",
         ro: "Prezența se notează după ora de început.",
@@ -364,6 +367,19 @@ export async function recordOutcome(
     }
     return appointment;
   });
+}
+
+async function refuseAfterSalary(db: Db, id: number) {
+  const paid = await db.query(
+    "SELECT 1 FROM appointments WHERE id = $1 AND payout_id IS NOT NULL",
+    [id],
+  );
+  if (paid.rowCount) {
+    throw new AppError(409, "salary_paid", {
+      en: "The specialist was already paid for this visit, so it cannot change.",
+      ro: "Specialistul a fost deja plătit pentru această vizită, așa că nu se mai poate schimba.",
+    });
+  }
 }
 
 /** Appointments that start within a day. Skips those booked so late that a reminder is noise. */
