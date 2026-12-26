@@ -13,13 +13,15 @@ export function WaitingListForm(props: { serviceId: number; specialistId: number
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
-    <p className="muted">
-      {t.waiting.question}{" "}
-      <button type="button" className="link" onClick={() => setOpen(true)}>
-        {t.waiting.join}
-      </button>
+    <>
+      <p className="muted">
+        {t.waiting.question}{" "}
+        <button type="button" className="link" onClick={() => setOpen(true)}>
+          {t.waiting.join}
+        </button>
+      </p>
       {open && <WaitingWindow {...props} onClose={() => setOpen(false)} />}
-    </p>
+    </>
   );
 }
 
