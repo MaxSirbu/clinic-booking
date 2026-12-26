@@ -583,6 +583,7 @@ legend {
   flex: 1 1 16rem;
 }
 .table {
+  position: relative; /* Holds the hidden column names, so they do not widen the page. */
   overflow-x: auto;
 }
 table {
@@ -779,6 +780,12 @@ td a {
   outline: 3px solid var(--pen);
   border-radius: 0.3rem;
 }
+td.number:not(:has(.button)) {
+  white-space: nowrap;
+}
+td .button {
+  margin: 0.15rem 0;
+}
 td .link + .link {
   margin-left: 0.75rem;
 }
@@ -968,6 +975,12 @@ dialog::backdrop {
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 0 1rem;
   align-items: end;
+}
+/* Two dates next to each other have to fit on a phone. */
+@media (max-width: 30rem) {
+  .fields:has(input[type="date"]) {
+    grid-template-columns: 1fr;
+  }
 }
 fieldset.field {
   margin-bottom: 1.25rem;
