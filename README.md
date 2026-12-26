@@ -3,7 +3,8 @@
 [![CI](https://github.com/MaxSirbu/clinic-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/MaxSirbu/clinic-booking/actions/workflows/ci.yml)
 
 Online appointments for a clinic. Patients choose a service, a specialist and a free time;
-specialists see their agenda; the reception manages everything else. The interface is in Romanian.
+specialists see their agenda; the reception manages everything else. The website, the emails and the error
+messages are in English and Romanian.
 
 **[Try the live demo](https://clinic-booking-r4w3.onrender.com)** with the [accounts below](#run-it). The first page can
 take a minute, because the free server sleeps when nobody uses it.
@@ -87,6 +88,7 @@ A [test](server/test/booking.test.ts) sends 10 requests for the same time at onc
 - **Sessions live on the server**, in an `HttpOnly` cookie. The database has only hashes of tokens, and Argon2id hashes of passwords.
 - **Someone else's appointment "does not exist".** The answer is 404 and not 403, because even the fact that a person has an appointment is private. For the same reason, emails never name the service.
 - **The website uses the server's types**, so a change in the API that breaks a page is found before it runs.
+- **A missing translation does not compile.** Both languages share one type, with no library. The account remembers the language, because reminders are written when nobody is on the website.
 
 ## Tests
 
@@ -105,7 +107,7 @@ npm run setup clinic.json
 ```
 
 It prints the link where the reception chooses its password. The clinic's own website can link straight to a
-service: `/?serviciu=Consultație`.
+service: `/?service=Consultation`. Set `CLINIC_LANGUAGE` to `en` or `ro` to choose what visitors see first.
 
 ## Put it online
 
