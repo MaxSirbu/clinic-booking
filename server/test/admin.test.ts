@@ -19,9 +19,9 @@ let ion: number;
 
 before(async () => {
   clinic = await openClinic();
-  admin = await addUser(clinic, "Receptie", "admin");
+  admin = await addUser(clinic, "Reception", "admin");
   ana = await addUser(clinic, "Ana");
-  massage = await addService(clinic, { name: "Masaj" });
+  massage = await addService(clinic, { name: "Massage" });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
 });
 beforeEach(async () => {
@@ -32,8 +32,10 @@ beforeEach(async () => {
 after(() => clinic.close());
 
 const service = {
-  name: "Consultație",
+  name: "Consultation",
+  nameEn: "",
   description: "",
+  descriptionEn: "",
   durationMinutes: 30,
   priceCents: 25_000,
   depositCents: 5_000,
@@ -78,7 +80,7 @@ test("adds a service and retires it later", async () => {
 });
 
 test("refuses a deposit bigger than the price", async () => {
-  const body = { ...service, name: "Altceva", depositCents: 30_000 };
+  const body = { ...service, name: "Something else", depositCents: 30_000 };
   assert.equal((await send(clinic, admin, "POST", "/api/admin/services", body)).statusCode, 400);
 });
 
@@ -87,7 +89,7 @@ test("a new price or duration does not touch existing appointments", async () =>
   const { id } = (await send(clinic, ana, "POST", "/api/appointments", body)).json();
   await send(clinic, admin, "PUT", `/api/admin/services/${massage}`, {
     ...service,
-    name: "Masaj",
+    name: "Massage",
     durationMinutes: 90,
     priceCents: 99_000,
   });
@@ -100,9 +102,11 @@ test("adds a specialist with a schedule, who can then be booked", async () => {
   const created = await send(clinic, admin, "POST", "/api/admin/specialists", {
     name: "Elena",
     email: "elena@clinic.test",
-    title: "Medic",
+    title: "Doctor",
+    titleEn: "",
     bio: "",
-    address: "str. Exemplului 1",
+    bioEn: "",
+    address: "1 Example Street",
     active: true,
     serviceIds: [massage],
   });
@@ -143,7 +147,7 @@ test("refuses a schedule that makes no sense", async () => {
 
 test("time off closes whole days, unless patients are already booked", async () => {
   const url = `/api/admin/specialists/${ion}/time-off`;
-  const holiday = { from: "2027-03-03", to: "2027-03-04", reason: "Concediu" };
+  const holiday = { from: "2027-03-03", to: "2027-03-04", reason: "Holiday" };
   const created = await send(clinic, admin, "POST", url, holiday);
   assert.equal(created.statusCode, 201, created.body);
   assert.deepEqual((await send(clinic, admin, "GET", url)).json(), [

@@ -9,8 +9,8 @@ before(async () => {
 after(() => clinic.close());
 
 test("shows only active services and specialists", async () => {
-  const massage = await addService(clinic, { name: "Masaj", minutes: 50 });
-  await addService(clinic, { name: "Serviciu retras", active: false });
+  const massage = await addService(clinic, { name: "Massage", minutes: 50 });
+  await addService(clinic, { name: "Retired service", active: false });
   const ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
   await addSpecialist(clinic, { name: "Vasile", serviceIds: [massage], active: false });
 

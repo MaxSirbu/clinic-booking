@@ -7,6 +7,7 @@ import { inTransaction, type Pool } from "./db/pool.ts";
 import { Shift } from "./schemas.ts";
 
 const { name, title, bio, address } = SpecialistProfile.properties;
+const English = Type.Optional(Type.String({ maxLength: 1000 }));
 const Email = Type.String({ pattern: "^[^@\\s]+@[^@\\s]+$", maxLength: 254 });
 const strict = { additionalProperties: false };
 
@@ -17,7 +18,9 @@ const ClinicFile = Type.Object(
       Type.Object(
         {
           name,
+          nameEn: English,
           description: Type.String(),
+          descriptionEn: English,
           durationMinutes: Type.Integer({ minimum: 5, maximum: 480 }),
           price: Type.Number({ minimum: 0 }),
           deposit: Type.Number({ minimum: 0 }),
@@ -31,7 +34,9 @@ const ClinicFile = Type.Object(
           name,
           email: Email,
           title,
+          titleEn: English,
           bio,
+          bioEn: English,
           address,
           services: Type.Array(Type.String()),
           workingHours: Type.Array(Shift),
@@ -64,11 +69,14 @@ export async function setUpClinic(pool: Pool, data: unknown, config: Config, now
     const serviceIds = new Map<string, number>();
     for (const service of clinic.services) {
       const added = await db.query<{ id: number }>(
-        `INSERT INTO services (name, description, duration_minutes, price_cents, deposit_cents)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        `INSERT INTO services (name, name_en, description, description_en,
+                               duration_minutes, price_cents, deposit_cents)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
         [
           service.name,
+          service.nameEn ?? "",
           service.description,
+          service.descriptionEn ?? "",
           service.durationMinutes,
           Math.round(service.price * 100),
           Math.round(service.deposit * 100),
@@ -80,6 +88,8 @@ export async function setUpClinic(pool: Pool, data: unknown, config: Config, now
     for (const person of clinic.specialists) {
       const { id } = await insertSpecialist(db, {
         ...person,
+        titleEn: person.titleEn ?? "",
+        bioEn: person.bioEn ?? "",
         active: true,
         serviceIds: person.services.map((service) => {
           const id = serviceIds.get(service);

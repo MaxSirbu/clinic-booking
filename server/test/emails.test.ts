@@ -19,10 +19,10 @@ let admin: number;
 
 before(async () => {
   clinic = await openClinic();
-  massage = await addService(clinic, { name: "Masaj" });
+  massage = await addService(clinic, { name: "Massage" });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
   ana = await addUser(clinic, "Ana");
-  admin = await addUser(clinic, "Receptie", "admin");
+  admin = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
   clinic.clock.now = new Date(MONDAY_8AM);
@@ -50,15 +50,15 @@ test("confirms a booking in local time, without naming the service", async () =>
   await runJobs(clinic.ctx);
   const [email] = clinic.mailbox.received;
   assert.equal(email?.to, "ana@example.com");
-  assert.match(email.body, /miercuri, 3 martie 2027, ora 10:00, la Ion/);
-  assert.doesNotMatch(email.subject + email.body, /Masaj/);
+  assert.match(email.body, /on Wednesday,? 3 March 2027 at 10:00, with Ion\./);
+  assert.doesNotMatch(email.subject + email.body, /Massage/);
 });
 
 test("tells the patient when the clinic cancels", async () => {
   const id = await book();
   await send(clinic, admin, "POST", `/api/appointments/${id}/cancel`);
   await runJobs(clinic.ctx);
-  assert.match(clinic.mailbox.received[1]!.body, /Clinica a anulat/);
+  assert.match(clinic.mailbox.received[1]!.body, /The clinic cancelled/);
 });
 
 test("a refused booking sends nothing", async () => {
@@ -75,10 +75,10 @@ test("a refused booking sends nothing", async () => {
 test("reminds the patient once, a day before", async () => {
   await book();
   await jobsAt("2027-03-02T07:00:00Z");
-  assert.deepEqual(subjects(), ["Programare confirmată"]);
+  assert.deepEqual(subjects(), ["Appointment confirmed"]);
   await jobsAt("2027-03-02T08:30:00Z");
   await jobsAt("2027-03-02T09:00:00Z");
-  assert.deepEqual(subjects(), ["Programare confirmată", "Vă așteptăm în curând"]);
+  assert.deepEqual(subjects(), ["Appointment confirmed", "See you soon"]);
 });
 
 test("does not remind about cancelled or last-minute appointments", async () => {
@@ -87,7 +87,7 @@ test("does not remind about cancelled or last-minute appointments", async () => 
   await book("2027-03-01T12:00:00Z"); // in six hours
   await jobsAt("2027-03-01T08:00:00Z");
   await jobsAt("2027-03-02T09:00:00Z");
-  assert.equal(subjects().includes("Vă așteptăm în curând"), false);
+  assert.equal(subjects().includes("See you soon"), false);
 });
 
 test("a broken mail server delays the email but keeps the booking", async () => {
@@ -118,7 +118,7 @@ test("gives up after 6 tries, until the reception asks for one more", async () =
   clinic.mailbox.broken = false;
   await send(clinic, admin, "POST", `/api/admin/emails/${list.emails[0].id}/retry`);
   await runJobs(clinic.ctx);
-  assert.deepEqual(subjects(), ["Programare confirmată"]);
+  assert.deepEqual(subjects(), ["Appointment confirmed"]);
 });
 
 test("two servers working at once never send the same email twice", async () => {

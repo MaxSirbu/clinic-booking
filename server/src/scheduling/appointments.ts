@@ -4,6 +4,7 @@ import { type Db, inTransaction, type Pool } from "../db/pool.ts";
 import { queueEmail } from "../email/outbox.ts";
 import { bookingCancelled, bookingConfirmed } from "../email/templates.ts";
 import { AppError, isOverlap, notFound } from "../errors.ts";
+import type { Language } from "../schemas.ts";
 import { findFreeStarts } from "./availability.ts";
 import { FREE_CANCELLATION, PAYMENT_TIME } from "./rules.ts";
 
@@ -20,6 +21,7 @@ export type Appointment = {
   holdExpiresAt: string | null;
   paymentStatus: "pending" | "paid" | "refund_due" | "refunded" | null;
   serviceName: string;
+  serviceNameEn: string;
   specialistId: number;
   specialistName: string;
   /** Where the patient comes. Empty when the clinic did not write it. */
@@ -30,6 +32,8 @@ export type Appointment = {
   patientName: string;
   patientEmail: string;
   patientPhone: string | null;
+  /** The language of the patient's emails. Null means the clinic's. Not sent to the browser either. */
+  patientLanguage: Language | null;
 };
 
 const SELECT_APPOINTMENTS = `
@@ -41,6 +45,7 @@ const SELECT_APPOINTMENTS = `
          a.hold_expires_at AS "holdExpiresAt",
          pay.status      AS "paymentStatus",
          sv.name         AS "serviceName",
+         sv.name_en      AS "serviceNameEn",
          sp.id           AS "specialistId",
          sp.user_id      AS "specialistUserId",
          su.full_name    AS "specialistName",
@@ -48,7 +53,8 @@ const SELECT_APPOINTMENTS = `
          p.id            AS "patientId",
          p.full_name     AS "patientName",
          p.email         AS "patientEmail",
-         p.phone         AS "patientPhone"
+         p.phone         AS "patientPhone",
+         p.language      AS "patientLanguage"
   FROM appointments a
   JOIN services sv    ON sv.id = a.service_id
   JOIN specialists sp ON sp.id = a.specialist_id
@@ -63,7 +69,10 @@ export async function findAppointment(db: Db, id: number): Promise<Appointment |
 }
 
 const slotTaken = () =>
-  new AppError(409, "slot_taken", "Ora aleasă nu mai este liberă. Alegeți alta.");
+  new AppError(409, "slot_taken", {
+    en: "This time is no longer free. Choose another one.",
+    ro: "Ora aleasă nu mai este liberă. Alegeți alta.",
+  });
 
 export type Booking = {
   patientId: number;
@@ -90,7 +99,8 @@ export async function book(
       "SELECT 1 FROM users WHERE id = $1 AND role = 'patient' FOR NO KEY UPDATE",
       [booking.patientId],
     );
-    if (patient.rowCount === 0) throw notFound("Pacientul nu există.");
+    if (patient.rowCount === 0)
+      throw notFound({ en: "This patient does not exist.", ro: "Pacientul nu există." });
     await db.query("SELECT 1 FROM specialists WHERE id = $1 FOR NO KEY UPDATE", [
       booking.specialistId,
     ]);
@@ -136,7 +146,10 @@ export async function book(
   }).catch((error) => {
     if (isOverlap(error, "specialist_is_free")) throw slotTaken();
     if (isOverlap(error, "patient_is_free")) {
-      throw new AppError(409, "patient_busy", "Pacientul are deja o programare la această oră.");
+      throw new AppError(409, "patient_busy", {
+        en: "The patient already has an appointment at this time.",
+        ro: "Pacientul are deja o programare la această oră.",
+      });
     }
     throw error;
   });
@@ -153,7 +166,8 @@ export async function findAppointmentFor(db: Db, user: User, id: number): Promis
     (user.role === "admin" ||
       appointment.patientId === user.id ||
       appointment.specialistUserId === user.id);
-  if (!allowed) throw notFound("Programarea nu există.");
+  if (!allowed)
+    throw notFound({ en: "This appointment does not exist.", ro: "Programarea nu există." });
   return appointment;
 }
 
@@ -198,7 +212,10 @@ export async function cancel(
       [id, now, user.id],
     );
     if (cancelled.rowCount === 0) {
-      throw new AppError(409, "cannot_cancel", "Programarea nu mai poate fi anulată.");
+      throw new AppError(409, "cannot_cancel", {
+        en: "This appointment can no longer be cancelled.",
+        ro: "Programarea nu mai poate fi anulată.",
+      });
     }
 
     const byPatient = user.id === patientId;
@@ -235,7 +252,10 @@ export async function recordOutcome(
     [id, outcome, now],
   );
   if (updated.rowCount === 0) {
-    throw new AppError(409, "not_started", "Prezența se notează după ora de început.");
+    throw new AppError(409, "not_started", {
+      en: "Attendance is noted after the start time.",
+      ro: "Prezența se notează după ora de început.",
+    });
   }
   return (await findAppointment(db, id))!;
 }

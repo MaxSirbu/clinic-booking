@@ -1,9 +1,11 @@
 {
-  "reception": { "name": "Recepție", "email": "receptie@clinic.example" },
+  "reception": { "name": "Reception", "email": "reception@clinic.example" },
   "services": [
     {
       "name": "Consultație",
+      "nameEn": "Consultation",
       "description": "Discuție, evaluare și un plan de tratament.",
+      "descriptionEn": "A talk, an assessment and a treatment plan.",
       "durationMinutes": 30,
       "price": 300,
       "deposit": 0
@@ -14,7 +16,9 @@
       "name": "Elena Ciobanu",
       "email": "elena@clinic.example",
       "title": "Medic de reabilitare",
+      "titleEn": "Rehabilitation doctor",
       "bio": "Face evaluarea și urmărește recuperarea.",
+      "bioEn": "Does the assessment and follows the recovery.",
       "address": "str. Exemplului 12",
       "services": ["Consultație"],
       "workingHours": [

@@ -18,7 +18,7 @@ test("saves nothing when a step of a transaction fails", async () => {
   await assert.rejects(
     inTransaction(database.pool, async (db) => {
       await db.query(
-        "INSERT INTO services (name, duration_minutes, price_cents) VALUES ('Masaj', 50, 100)",
+        "INSERT INTO services (name, duration_minutes, price_cents) VALUES ('Massage', 50, 100)",
       );
       throw new Error("stop");
     }),

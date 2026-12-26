@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { addUser, type Clinic, MONDAY_8AM, openClinic, signInAs } from "./support/clinic.ts";
 
-const PASSWORD = "o parolă destul de lungă";
+const PASSWORD = "a password that is long enough";
 let clinic: Clinic;
 
 before(async () => {
@@ -53,12 +53,12 @@ test("refuses a second account with the same email", async () => {
 });
 
 test("refuses a short password", async () => {
-  assert.equal((await register({ password: "scurta" })).statusCode, 400);
+  assert.equal((await register({ password: "short" })).statusCode, 400);
 });
 
 test("gives the same answer for a wrong password and an unknown email", async () => {
   await register();
-  const wrong = await post("login", { email: "ana@example.com", password: "alta parolă" });
+  const wrong = await post("login", { email: "ana@example.com", password: "another password" });
   const unknown = await post("login", { email: "ion@example.com", password: PASSWORD });
   assert.equal(wrong.statusCode, 401);
   assert.equal(unknown.statusCode, 401);

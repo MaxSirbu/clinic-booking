@@ -33,7 +33,11 @@ export async function findFreeStarts(
     [request.specialistId, request.serviceId],
   );
   const minutes = offer.rows[0]?.minutes;
-  if (minutes === undefined) throw notFound("Specialistul nu oferă acest serviciu.");
+  if (minutes === undefined)
+    throw notFound({
+      en: "The specialist does not offer this service.",
+      ro: "Specialistul nu oferă acest serviciu.",
+    });
 
   // PostgreSQL turns "Monday, 09:00 in Chisinau" into an exact moment, daylight saving included.
   const shifts = await db.query<Row>(

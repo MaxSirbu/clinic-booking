@@ -59,7 +59,10 @@ export function schedulingRoutes(app: App, { config, pool, payments, now }: Cont
       const user = signedIn(request);
       const patientId = user.role === "admin" ? request.body.patientId : user.id;
       if (patientId === undefined) {
-        throw new AppError(400, "patient_missing", "Alegeți pacientul.");
+        throw new AppError(400, "patient_missing", {
+          en: "Choose the patient.",
+          ro: "Alegeți pacientul.",
+        });
       }
       const appointment = await book(
         pool, // At the reception the deposit is paid in person.

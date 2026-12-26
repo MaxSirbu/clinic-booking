@@ -25,12 +25,19 @@ export function allow(...roles: Role[]) {
   return async (request: FastifyRequest) => {
     const user = signedIn(request);
     if (roles.length > 0 && !roles.includes(user.role)) {
-      throw new AppError(403, "forbidden", "Nu aveți acces la această pagină.");
+      throw new AppError(403, "forbidden", {
+        en: "You do not have access to this page.",
+        ro: "Nu aveți acces la această pagină.",
+      });
     }
   };
 }
 
 export function signedIn(request: FastifyRequest): User {
-  if (!request.user) throw new AppError(401, "not_signed_in", "Intrați în cont pentru a continua.");
+  if (!request.user)
+    throw new AppError(401, "not_signed_in", {
+      en: "Sign in to continue.",
+      ro: "Intrați în cont pentru a continua.",
+    });
   return request.user;
 }

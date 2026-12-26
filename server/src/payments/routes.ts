@@ -74,7 +74,8 @@ export function paymentRoutes(app: App, ctx: Context) {
           [request.params.sessionId, signedIn(request).id],
         );
         const payment = found.rows[0];
-        if (!payment) throw notFound("Plata nu există.");
+        if (!payment)
+          throw notFound({ en: "This payment does not exist.", ro: "Plata nu există." });
         await recordPayment(ctx, request.params.sessionId);
         return payment;
       },

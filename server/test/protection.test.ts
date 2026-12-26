@@ -13,7 +13,7 @@ const login = (headers = {}) =>
     method: "POST",
     url: "/api/auth/login",
     headers: { host: "clinic.test", ...headers },
-    payload: { email: "ana@example.com", password: "ghicit" },
+    payload: { email: "ana@example.com", password: "guess" },
   });
 
 test("refuses changes requested by another site", async () => {

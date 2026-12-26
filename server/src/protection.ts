@@ -22,7 +22,10 @@ export async function protect(app: App, { config }: Context) {
     max: 300,
     timeWindow: "1 minute",
     errorResponseBuilder: () =>
-      new AppError(429, "too_many_requests", "Prea multe încercări. Reveniți peste un minut."),
+      new AppError(429, "too_many_requests", {
+        en: "Too many tries. Come back in a minute.",
+        ro: "Prea multe încercări. Reveniți peste un minut.",
+      }),
   });
 
   // Browsers say which site a request comes from. A page on another site must not be able
@@ -31,7 +34,10 @@ export async function protect(app: App, { config }: Context) {
     const { origin } = request.headers;
     if (READ_ONLY.has(request.method) || !origin) return;
     if (!URL.canParse(origin) || new URL(origin).host !== request.host) {
-      throw new AppError(403, "foreign_origin", "Cererea vine de pe alt site.");
+      throw new AppError(403, "foreign_origin", {
+        en: "The request comes from another website.",
+        ro: "Cererea vine de pe alt site.",
+      });
     }
   });
 }

@@ -23,12 +23,12 @@ const tuesday = (time: string) => `2027-03-02T${time}:00.000Z`;
 
 before(async () => {
   clinic = await openClinic();
-  massage = await addService(clinic, { name: "Masaj", minutes: 60, price: 40_000 });
+  massage = await addService(clinic, { name: "Massage", minutes: 60, price: 40_000 });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
   maria = await addSpecialist(clinic, { name: "Maria", serviceIds: [massage] });
   ana = await addUser(clinic, "Ana");
   mihai = await addUser(clinic, "Mihai");
-  reception = await addUser(clinic, "Receptie", "admin");
+  reception = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
   clinic.clock.now = new Date(MONDAY_8AM);

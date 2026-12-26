@@ -21,7 +21,7 @@ after(async () => {
 });
 
 test("every page address opens the website", async () => {
-  for (const url of ["/", "/programari/12", "/parola-noua"]) {
+  for (const url of ["/", "/appointments/12", "/new-password"]) {
     const page = await clinic.app.inject(url);
     assert.equal(page.statusCode, 200, url);
     assert.match(page.body, /<title>Site/);

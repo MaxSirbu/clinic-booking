@@ -2,7 +2,7 @@
  * Prepares an empty database for a real clinic, from a file that describes it:
  *   npm run setup -- clinic.json
  * No email is sent. The reception gets its link here, and the specialists can ask
- * for theirs on the page "Ați uitat parola?".
+ * for theirs on the page "Forgot your password?".
  */
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";

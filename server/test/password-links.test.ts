@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { runJobs } from "../src/jobs.ts";
 import { addUser, type Clinic, MONDAY_8AM, openClinic, send, signInAs } from "./support/clinic.ts";
 
-const PASSWORD = "o parolă nouă și lungă";
+const PASSWORD = "a new and long password";
 let clinic: Clinic;
 let ana: number;
 
@@ -27,7 +27,7 @@ const login = (email: string) =>
 
 async function tokenFromEmail(): Promise<string> {
   await runJobs(clinic.ctx);
-  return clinic.mailbox.received.at(-1)!.body.match(/parola-noua#(\S+)/)![1]!;
+  return clinic.mailbox.received.at(-1)!.body.match(/new-password#(\S+)/)![1]!;
 }
 
 test("a forgotten password can be replaced once, which ends the old sessions", async () => {
@@ -51,7 +51,7 @@ test("the link stops working after an hour", async () => {
 
 test("does not reveal whether an account exists", async () => {
   const known = await forgot("ana@example.com");
-  const unknown = await forgot("nimeni@example.com");
+  const unknown = await forgot("nobody@example.com");
   assert.equal(known.statusCode, 204);
   assert.equal(unknown.statusCode, 204);
   await runJobs(clinic.ctx);
@@ -66,13 +66,15 @@ test("the link does not stay in the database after the email was sent", async ()
 });
 
 test("a new specialist chooses a password from the invitation and sees their agenda", async () => {
-  const admin = await addUser(clinic, "Receptie", "admin");
+  const admin = await addUser(clinic, "Reception", "admin");
   const created = await send(clinic, admin, "POST", "/api/admin/specialists", {
     name: "Elena",
     email: "elena@clinic.test",
-    title: "Medic",
+    title: "Doctor",
+    titleEn: "",
     bio: "",
-    address: "str. Exemplului 1",
+    bioEn: "",
+    address: "1 Example Street",
     active: true,
     serviceIds: [],
   });

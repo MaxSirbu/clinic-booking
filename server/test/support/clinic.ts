@@ -77,7 +77,7 @@ export async function addSpecialist(
   );
   const id = await insertId(
     clinic,
-    "INSERT INTO specialists (user_id, title, active) VALUES ($1, 'Kinetoterapeut', $2)",
+    "INSERT INTO specialists (user_id, title, active) VALUES ($1, 'Physiotherapist', $2)",
     [userId, specialist.active ?? true],
   );
   await clinic.pool.query("INSERT INTO specialist_services SELECT $1, unnest($2::int[])", [

@@ -43,11 +43,11 @@ before(async () => {
       },
     },
   });
-  massage = await addService(clinic, { name: "Masaj", price: 40_000, deposit: 10_000 });
+  massage = await addService(clinic, { name: "Massage", price: 40_000, deposit: 10_000 });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
   ana = await addUser(clinic, "Ana");
   mihai = await addUser(clinic, "Mihai");
-  admin = await addUser(clinic, "Receptie", "admin");
+  admin = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
   clinic.clock.now = new Date(MONDAY_8AM);
@@ -115,7 +115,7 @@ test("holds the time until the deposit is paid, then confirms once", async () =>
   await runJobs(clinic.ctx);
   assert.deepEqual(
     clinic.mailbox.received.map((email) => email.subject),
-    ["Programare confirmată"],
+    ["Appointment confirmed"],
   );
 });
 
@@ -164,7 +164,7 @@ test("a late payment is returned when someone else took the time", async () => {
   assert.equal(appointment.status, "expired");
   assert.equal(appointment.paymentStatus, "refund_due");
   await runJobs(clinic.ctx);
-  assert.match(clinic.mailbox.received.at(-1)!.subject, /prea târziu/);
+  assert.match(clinic.mailbox.received.at(-1)!.subject, /too late/);
 });
 
 describe("the deposit after a cancellation", () => {
@@ -213,7 +213,7 @@ test("the demo page exists only in demo mode, and only for the right patient", a
     payments: createPaymentProvider(loadConfig({ PAYMENTS: "demo" })),
   });
   try {
-    const service = await addService(demo, { name: "Masaj", deposit: 5_000 });
+    const service = await addService(demo, { name: "Massage", deposit: 5_000 });
     const specialist = await addSpecialist(demo, { name: "Ion", serviceIds: [service] });
     const patient = await addUser(demo, "Ana");
     const other = await addUser(demo, "Mihai");

@@ -52,14 +52,18 @@ export function adminTimeOffRoutes(app: App, { config, pool, now }: Context) {
     async (request, reply) => {
       const { from, to, reason } = request.body;
       if (to < from) {
-        throw new AppError(400, "bad_period", "Ultima zi trebuie să fie după prima.");
+        throw new AppError(400, "bad_period", {
+          en: "The last day must be after the first.",
+          ro: "Ultima zi trebuie să fie după prima.",
+        });
       }
       const created = await inTransaction(pool, async (db) => {
         // The same lock as when booking: nobody can book into the days being closed.
         const found = await db.query("SELECT 1 FROM specialists WHERE id = $1 FOR NO KEY UPDATE", [
           request.params.id,
         ]);
-        if (found.rowCount === 0) throw notFound("Specialistul nu există.");
+        if (found.rowCount === 0)
+          throw notFound({ en: "This specialist does not exist.", ro: "Specialistul nu există." });
 
         const inserted = await db.query<{ id: number; booked: number }>(
           `INSERT INTO time_off (specialist_id, starts_at, ends_at, reason)
@@ -76,11 +80,10 @@ export function adminTimeOffRoutes(app: App, { config, pool, now }: Context) {
         );
         const { id, booked } = inserted.rows[0]!;
         if (booked > 0) {
-          throw new AppError(
-            409,
-            "has_appointments",
-            `Există programări în această perioadă (${booked}). Anulați-le întâi.`,
-          );
+          throw new AppError(409, "has_appointments", {
+            en: `There are appointments in this period (${booked}). Cancel them first.`,
+            ro: `Există programări în această perioadă (${booked}). Anulați-le întâi.`,
+          });
         }
         return { id };
       });
@@ -101,7 +104,8 @@ export function adminTimeOffRoutes(app: App, { config, pool, now }: Context) {
     },
     async (request, reply) => {
       const deleted = await pool.query("DELETE FROM time_off WHERE id = $1", [request.params.id]);
-      if (deleted.rowCount === 0) throw notFound("Perioada nu există.");
+      if (deleted.rowCount === 0)
+        throw notFound({ en: "This period does not exist.", ro: "Perioada nu există." });
       return reply.code(204).send(null);
     },
   );

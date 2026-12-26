@@ -14,25 +14,56 @@ import { findFreeStarts } from "./scheduling/availability.ts";
 const DEMO_PASSWORD = "clinica-demo-2027";
 const DAY = 24 * 60 * 60_000;
 
+const ADDRESS = "str. Exemplului 12";
+const RECEPTION = { email: "admin@clinic.example", name: "Natalia Vrabie" };
+
 const SERVICES = [
-  ["Consultație inițială", "Discuție, evaluare și un plan de tratament.", 30, 300, 0],
-  ["Ședință de kinetoterapie", "Exerciții ghidate, adaptate stării dumneavoastră.", 50, 400, 100],
-  ["Masaj terapeutic", "Pentru spate, gât și umeri tensionați.", 50, 450, 100],
-  [
-    "Recuperare după accidentări",
-    "Program pas cu pas, după entorse, fracturi sau operații.",
-    60,
-    500,
-    150,
-  ],
-] as const;
+  {
+    name: "Consultație inițială",
+    nameEn: "First consultation",
+    description: "Discuție, evaluare și un plan de tratament.",
+    descriptionEn: "A talk, an assessment and a treatment plan.",
+    minutes: 30,
+    price: 300,
+    deposit: 0,
+  },
+  {
+    name: "Ședință de kinetoterapie",
+    nameEn: "Physiotherapy session",
+    description: "Exerciții ghidate, adaptate stării dumneavoastră.",
+    descriptionEn: "Guided exercises, adapted to your condition.",
+    minutes: 50,
+    price: 400,
+    deposit: 100,
+  },
+  {
+    name: "Masaj terapeutic",
+    nameEn: "Therapeutic massage",
+    description: "Pentru spate, gât și umeri tensionați.",
+    descriptionEn: "For a tense back, neck and shoulders.",
+    minutes: 50,
+    price: 450,
+    deposit: 100,
+  },
+  {
+    name: "Recuperare după accidentări",
+    nameEn: "Injury recovery",
+    description: "Program pas cu pas, după entorse, fracturi sau operații.",
+    descriptionEn: "A step-by-step programme after sprains, fractures or surgery.",
+    minutes: 60,
+    price: 500,
+    deposit: 150,
+  },
+];
 
 const SPECIALISTS = [
   {
     name: "Elena Ciobanu",
     email: "elena@clinic.example",
     title: "Medic de reabilitare",
+    titleEn: "Rehabilitation doctor",
     bio: "Face evaluarea și urmărește recuperarea după accidentări.",
+    bioEn: "Does the assessment and follows the recovery after injuries.",
     services: [0, 3],
     shifts: [["09:00", "14:00"]],
   },
@@ -40,7 +71,9 @@ const SPECIALISTS = [
     name: "Andrei Munteanu",
     email: "andrei@clinic.example",
     title: "Kinetoterapeut",
+    titleEn: "Physiotherapist",
     bio: "Lucrează cu dureri de spate, genunchi și umeri.",
+    bioEn: "Works with back, knee and shoulder pain.",
     services: [0, 1, 3],
     shifts: [
       ["09:00", "13:00"],
@@ -51,7 +84,9 @@ const SPECIALISTS = [
     name: "Irina Rotaru",
     email: "irina@clinic.example",
     title: "Terapeut maseur",
+    titleEn: "Massage therapist",
     bio: "Masaj terapeutic și relaxare musculară.",
+    bioEn: "Therapeutic massage and muscle relaxation.",
     services: [2],
     shifts: [["11:00", "19:00"]],
   },
@@ -71,7 +106,8 @@ if (existing.rowCount === 0) {
   await seed();
   console.log(`Demo data added. Every account uses the password ${DEMO_PASSWORD}`);
 } else {
-  console.log("The database already has accounts, so nothing was added.");
+  await addMissingTexts();
+  console.log("The database already has accounts, so none were added.");
 }
 await pool.end();
 
@@ -89,7 +125,7 @@ async function seed() {
       [email, name, role, passwordHash],
     );
 
-  const adminId = await addUser("admin@clinic.example", "Recepție", "admin");
+  const adminId = await addUser(RECEPTION.email, RECEPTION.name, "admin");
   const admin: User = { id: adminId, email: "", fullName: "", role: "admin" };
 
   const patientIds: number[] = [];
@@ -99,7 +135,7 @@ async function seed() {
   }
 
   const serviceIds: number[] = [];
-  for (const [name, description, minutes, price, deposit] of SERVICES) {
+  for (const { name, description, minutes, price, deposit } of SERVICES) {
     serviceIds.push(
       await insert(
         pool,
@@ -115,8 +151,8 @@ async function seed() {
     const userId = await addUser(person.email, person.name, "specialist");
     const specialistId = await insert(
       pool,
-      "INSERT INTO specialists (user_id, title, bio, address) VALUES ($1, $2, $3, $4)",
-      [userId, person.title, person.bio, "str. Exemplului 12"],
+      "INSERT INTO specialists (user_id, title, bio) VALUES ($1, $2, $3)",
+      [userId, person.title, person.bio],
     );
     const offered = person.services.map((index) => serviceIds[index]!);
     await pool.query("INSERT INTO specialist_services SELECT $1, unnest($2::int[])", [
@@ -133,9 +169,36 @@ async function seed() {
     offers.push({ specialistId, serviceIds: offered });
   }
 
+  await addMissingTexts();
   await addAppointments(admin, patientIds, offers);
   // These people do not exist, so nobody waits for their emails.
   await pool.query("DELETE FROM emails");
+}
+
+/**
+ * The public demo keeps its database when a new version is published. What newer versions
+ * brought is filled in here, without touching what a visitor has changed.
+ */
+async function addMissingTexts() {
+  for (const { name, nameEn, descriptionEn } of SERVICES) {
+    await pool.query(
+      `UPDATE services SET name_en = $2, description_en = $3
+       WHERE name = $1 AND name_en = '' AND description_en = ''`,
+      [name, nameEn, descriptionEn],
+    );
+  }
+  for (const { email, titleEn, bioEn } of SPECIALISTS) {
+    await pool.query(
+      `UPDATE specialists
+       SET title_en = $2, bio_en = $3, address = COALESCE(NULLIF(address, ''), $4)
+       WHERE user_id = (SELECT id FROM users WHERE email = $1) AND title_en = '' AND bio_en = ''`,
+      [email, titleEn, bioEn, ADDRESS],
+    );
+  }
+  await pool.query("UPDATE users SET full_name = $2 WHERE email = $1 AND full_name = 'Recepție'", [
+    RECEPTION.email,
+    RECEPTION.name,
+  ]);
 }
 
 /** A week of history and two weeks ahead, booked with the same code patients use. */

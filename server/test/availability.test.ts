@@ -14,7 +14,7 @@ let ion: number;
 
 before(async () => {
   clinic = await openClinic();
-  massage = await addService(clinic, { name: "Masaj", minutes: 60 });
+  massage = await addService(clinic, { name: "Massage", minutes: 60 });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
 });
 beforeEach(async () => {
@@ -70,7 +70,7 @@ test("hides time off", async () => {
 });
 
 test("answers 404 when the specialist does not offer the service", async () => {
-  const other = await addService(clinic, { name: "Consultație" });
+  const other = await addService(clinic, { name: "Consultation" });
   const response = await clinic.app.inject(
     `/api/availability?serviceId=${other}&specialistId=${ion}&from=2027-03-02`,
   );

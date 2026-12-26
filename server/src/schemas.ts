@@ -6,10 +6,15 @@ export const IdParams = Type.Object({ id: Id });
 export const Instant = Type.String({ format: "date-time" });
 export const LocalDate = Type.String({ format: "date" });
 
+export const Language = Type.Union([Type.Literal("en"), Type.Literal("ro")]);
+
+// The clinic writes its texts once. The English versions are optional, and empty when missing.
 export const ServiceView = Type.Object({
   id: Id,
   name: Type.String(),
+  nameEn: Type.String(),
   description: Type.String(),
+  descriptionEn: Type.String(),
   durationMinutes: Type.Integer(),
   priceCents: Type.Integer(),
   depositCents: Type.Integer(),
@@ -20,7 +25,9 @@ export const SpecialistView = Type.Object({
   id: Id,
   name: Type.String(),
   title: Type.String(),
+  titleEn: Type.String(),
   bio: Type.String(),
+  bioEn: Type.String(),
   address: Type.String(),
   active: Type.Boolean(),
   serviceIds: Type.Array(Id),
@@ -49,6 +56,7 @@ export const AppointmentView = Type.Object({
     Type.Null(),
   ]),
   serviceName: Type.String(),
+  serviceNameEn: Type.String(),
   specialistId: Id,
   specialistName: Type.String(),
   address: Type.String(),
@@ -106,6 +114,7 @@ export const EmailView = Type.Object({
 
 export const ClinicView = Type.Object({
   name: Type.String(),
+  language: Language,
   timeZone: Type.String(),
   currency: Type.String(),
   depositsOnline: Type.Boolean(),
@@ -114,6 +123,7 @@ export const ClinicView = Type.Object({
 
 // The same shapes as TypeScript types. The website imports these, so when an answer of the
 // API changes, the pages that use it stop compiling.
+export type Language = Static<typeof Language>;
 export type ServiceView = Static<typeof ServiceView>;
 export type SpecialistView = Static<typeof SpecialistView>;
 export type AppointmentView = Static<typeof AppointmentView>;

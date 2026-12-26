@@ -24,8 +24,8 @@ export async function serveWebsite(app: App, folder = BUILT_WEBSITE) {
 
   app.setNotFoundHandler((request, reply) => {
     const isPage = request.method === "GET" && !request.url.startsWith("/api/");
-    // Addresses such as /programari exist only inside the website, which finds the right page.
+    // Addresses such as /appointments exist only inside the website, which finds the right page.
     if (built && isPage) return reply.sendFile("index.html");
-    throw notFound("Adresa nu există.");
+    throw notFound({ en: "This address does not exist.", ro: "Adresa nu există." });
   });
 }

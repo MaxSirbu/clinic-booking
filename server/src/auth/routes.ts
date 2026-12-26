@@ -4,8 +4,8 @@ import type { App, Context } from "../app.ts";
 import { inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation } from "../errors.ts";
 import { sensitive } from "../protection.ts";
-import { UserView } from "../schemas.ts";
-import { SESSION_COOKIE } from "./guards.ts";
+import { Language, UserView } from "../schemas.ts";
+import { allow, SESSION_COOKIE, signedIn } from "./guards.ts";
 import { choosePasswordWithLink, sendPasswordLink } from "./password-links.ts";
 import { hashPassword, passwordMatches } from "./passwords.ts";
 import { createSession, deleteSession, SESSION_DAYS, type User } from "./sessions.ts";
@@ -23,6 +23,10 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
 
   const remember = (reply: FastifyReply, token: string) =>
     reply.setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_DAYS * 24 * 60 * 60 });
+
+  // Emails are written long after the visit, so the language is kept with the account.
+  const saveLanguage = (userId: number, language: Language) =>
+    pool.query("UPDATE users SET language = $2 WHERE id = $1", [userId, language]);
 
   app.post(
     "/api/auth/register",
@@ -47,16 +51,19 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
       const { user, token } = await inTransaction(pool, async (db) => {
         // The role is never taken from the request: everyone who registers is a patient.
         const created = await db.query<User>(
-          `INSERT INTO users (email, password_hash, full_name, phone)
-           VALUES ($1, $2, $3, $4)
+          `INSERT INTO users (email, password_hash, full_name, phone, language)
+           VALUES ($1, $2, $3, $4, $5)
            RETURNING id, email, full_name AS "fullName", role`,
-          [email.trim(), passwordHash, fullName.trim(), phone ?? null],
+          [email.trim(), passwordHash, fullName.trim(), phone ?? null, request.language],
         );
         const user = created.rows[0]!;
         return { user, token: await createSession(db, user.id, now()) };
       }).catch((error) => {
         if (isUniqueViolation(error, "users_email_unique")) {
-          throw new AppError(409, "email_taken", "Există deja un cont cu acest email.");
+          throw new AppError(409, "email_taken", {
+            en: "There is already an account with this email.",
+            ro: "Există deja un cont cu acest email.",
+          });
         }
         throw error;
       });
@@ -86,8 +93,12 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
       const user = found.rows[0];
       const matches = await passwordMatches(user?.passwordHash, request.body.password);
       if (!user || !matches) {
-        throw new AppError(401, "wrong_credentials", "Emailul sau parola nu sunt corecte.");
+        throw new AppError(401, "wrong_credentials", {
+          en: "The email or the password is not correct.",
+          ro: "Emailul sau parola nu sunt corecte.",
+        });
       }
+      await saveLanguage(user.id, request.language);
       remember(reply, await createSession(pool, user.id, now()));
       return user;
     },
@@ -117,8 +128,8 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
       },
     },
     async (request, reply) => {
-      const found = await pool.query<User>(
-        `SELECT id, email, full_name AS "fullName", role FROM users
+      const found = await pool.query<User & { language: Language | null }>(
+        `SELECT id, email, full_name AS "fullName", role, language FROM users
          WHERE lower(email) = lower($1)`,
         [request.body.email.trim()],
       );
@@ -157,5 +168,22 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
       },
     },
     async (request, reply) => reply.send(request.user),
+  );
+
+  app.put(
+    "/api/auth/language",
+    {
+      onRequest: allow(),
+      schema: {
+        tags: ["Account"],
+        summary: "Choose the language of the emails",
+        body: Type.Object({ language: Language }),
+        response: { 204: Type.Null() },
+      },
+    },
+    async (request, reply) => {
+      await saveLanguage(signedIn(request).id, request.body.language);
+      return reply.code(204).send(null);
+    },
   );
 }

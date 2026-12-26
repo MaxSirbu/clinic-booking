@@ -12,19 +12,19 @@ afterEach(() => clinic.pool.query("TRUNCATE users, services, emails RESTART IDEN
 after(() => clinic.close());
 
 const file = {
-  reception: { name: "Recepție", email: "receptie@clinic.test" },
+  reception: { name: "Reception", email: "reception@clinic.test" },
   services: [
-    { name: "Masaj", description: "", durationMinutes: 60, price: 300.5, deposit: 0 },
-    { name: "Consultație", description: "", durationMinutes: 30, price: 200, deposit: 0 },
+    { name: "Massage", description: "", durationMinutes: 60, price: 300.5, deposit: 0 },
+    { name: "Consultation", description: "", durationMinutes: 30, price: 200, deposit: 0 },
   ],
   specialists: [
     {
       name: "Ion Rusu",
       email: "ion@clinic.test",
-      title: "Kinetoterapeut",
+      title: "Physiotherapist",
       bio: "",
-      address: "Orhei, str. Exemplului 1",
-      services: ["Masaj"],
+      address: "Orhei, 1 Example Street",
+      services: ["Massage"],
       workingHours: [{ weekday: 1, start: "11:00", end: "13:00" }],
     },
   ],
@@ -39,12 +39,12 @@ test("a clinic described in a file can be booked, and nobody receives an email",
   assert.deepEqual(
     services.map((s: { name: string; priceCents: number }) => [s.name, s.priceCents]),
     [
-      ["Consultație", 20_000],
-      ["Masaj", 30_050],
+      ["Consultation", 20_000],
+      ["Massage", 30_050],
     ],
   );
   const [ion] = (await send(clinic, null, "GET", "/api/specialists")).json();
-  assert.equal(ion.address, "Orhei, str. Exemplului 1");
+  assert.equal(ion.address, "Orhei, 1 Example Street");
   const massage = services[1].id;
   assert.deepEqual(ion.serviceIds, [massage]);
 
@@ -55,11 +55,11 @@ test("a clinic described in a file can be booked, and nobody receives an email",
     startsAt: "2027-03-08T09:00:00.000Z",
   });
   assert.equal(booked.statusCode, 201);
-  assert.equal(booked.json().address, "Orhei, str. Exemplului 1");
+  assert.equal(booked.json().address, "Orhei, 1 Example Street");
 
   const emails = await clinic.pool.query("SELECT kind, body FROM emails");
   assert.equal(emails.rowCount, 1);
-  assert.match(emails.rows[0].body, /Adresa: Orhei, str\. Exemplului 1/);
+  assert.match(emails.rows[0].body, /Address: Orhei, 1 Example Street/);
 });
 
 test("the example file in the repository is correct", async () => {
@@ -71,12 +71,12 @@ test("the reception chooses its password with the link", async () => {
   const link = await setUp(file);
   const chosen = await send(clinic, null, "POST", "/api/auth/choose-password", {
     token: new URL(link).hash.slice(1),
-    password: "patru cuvinte la intamplare",
+    password: "four random words together",
   });
   assert.equal(chosen.statusCode, 204);
   const login = await send(clinic, null, "POST", "/api/auth/login", {
-    email: "receptie@clinic.test",
-    password: "patru cuvinte la intamplare",
+    email: "reception@clinic.test",
+    password: "four random words together",
   });
   assert.equal(login.json().role, "admin");
 });
@@ -91,7 +91,7 @@ test("a mistake in the file adds nothing at all", async () => {
         ...file,
         specialists: [{ ...ion, workingHours: [{ weekday: 1, start: "13:00", end: "11:00" }] }],
       },
-      /Sfârșitul programului/,
+      /The end of a shift/,
     ],
   ];
   for (const [data, message] of mistakes) await assert.rejects(setUp(data), { message });

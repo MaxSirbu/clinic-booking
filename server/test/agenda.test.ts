@@ -23,14 +23,14 @@ let reception: number;
 
 before(async () => {
   clinic = await openClinic();
-  massage = await addService(clinic, { name: "Masaj" });
+  massage = await addService(clinic, { name: "Massage" });
   ion = await addSpecialist(clinic, { name: "Ion", serviceIds: [massage] });
   ionUser = await userOfSpecialist(clinic, ion);
   const maria = await addSpecialist(clinic, { name: "Maria", serviceIds: [massage] });
   mariaUser = await userOfSpecialist(clinic, maria);
   ana = await addUser(clinic, "Ana");
   mihai = await addUser(clinic, "Mihai");
-  reception = await addUser(clinic, "Receptie", "admin");
+  reception = await addUser(clinic, "Reception", "admin");
 });
 beforeEach(async () => {
   clinic.clock.now = new Date(MONDAY_8AM);

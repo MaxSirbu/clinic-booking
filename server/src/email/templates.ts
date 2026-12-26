@@ -1,93 +1,157 @@
 import type { Config } from "../config.ts";
+import type { Text } from "../language.ts";
 import type { Appointment } from "../scheduling/appointments.ts";
+import type { Language } from "../schemas.ts";
 import type { Email } from "./outbox.ts";
 
 /** "marți, 2 martie 2027, ora 10:00", in the clinic's time zone. */
-function when(config: Config, startsAt: string) {
-  const date = new Date(startsAt);
-  const day = new Intl.DateTimeFormat("ro-RO", {
-    dateStyle: "full",
-    timeZone: config.timeZone,
-  }).format(date);
-  const time = new Intl.DateTimeFormat("ro-RO", {
-    timeStyle: "short",
-    timeZone: config.timeZone,
-  }).format(date);
-  return `${day}, ora ${time}`;
+function when(config: Config, startsAt: string): Text {
+  const write = (locale: string, style: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...style, timeZone: config.timeZone }).format(
+      new Date(startsAt),
+    );
+  const [day, time] = [{ dateStyle: "full" }, { timeStyle: "short" }] as const;
+  return {
+    en: `${write("en-GB", day)} at ${write("en-GB", time)}`,
+    ro: `${write("ro-RO", day)}, ora ${write("ro-RO", time)}`,
+  };
 }
 
+const hello = (name: string): Text => ({ en: `Hello ${name},`, ro: `Bună ziua, ${name},` });
+
 // Emails can be read by others, so they never name the service. It is shown only in the account.
-function message(config: Config, appointment: Appointment, subject: string, lines: string[]) {
+function message(config: Config, appointment: Appointment, subject: Text, lines: Text[]) {
+  const language = appointment.patientLanguage ?? config.language;
+  const details = `${config.appUrl}/appointments`;
   return {
     to: appointment.patientEmail,
-    subject,
+    subject: subject[language],
     body: [
-      `Bună ziua, ${appointment.patientName},`,
-      ...lines,
-      `Detalii: ${config.appUrl}/programari`,
+      hello(appointment.patientName)[language],
+      ...lines.map((line) => line[language]),
+      { en: `Details: ${details}`, ro: `Detalii: ${details}` }[language],
       config.clinicName,
     ].join("\n\n"),
   } satisfies Email;
 }
 
-const where = (a: Appointment) => (a.address ? [`Adresa: ${a.address}`] : []);
+const where = (a: Appointment): Text[] =>
+  a.address ? [{ en: `Address: ${a.address}`, ro: `Adresa: ${a.address}` }] : [];
 
-export const bookingConfirmed = (config: Config, a: Appointment) =>
-  message(config, a, "Programare confirmată", [
-    `Vă așteptăm ${when(config, a.startsAt)}, la ${a.specialistName}.`,
+export function bookingConfirmed(config: Config, a: Appointment) {
+  const time = when(config, a.startsAt);
+  return message(config, a, { en: "Appointment confirmed", ro: "Programare confirmată" }, [
+    {
+      en: `We expect you on ${time.en}, with ${a.specialistName}.`,
+      ro: `Vă așteptăm ${time.ro}, la ${a.specialistName}.`,
+    },
     ...where(a),
-    "Dacă nu mai puteți ajunge, anulați din contul dumneavoastră.",
+    {
+      en: "If you can no longer come, please cancel from your account.",
+      ro: "Dacă nu mai puteți ajunge, anulați din contul dumneavoastră.",
+    },
   ]);
+}
 
 /** What happens to the deposit, when one was paid. */
-function aboutDeposit(a: Appointment): string[] {
-  if (a.paymentStatus === "refund_due") return ["Avansul plătit vă va fi returnat."];
+function aboutDeposit(a: Appointment): Text[] {
+  if (a.paymentStatus === "refund_due") {
+    return [{ en: "Your deposit will be returned.", ro: "Avansul plătit vă va fi returnat." }];
+  }
   if (a.paymentStatus === "paid") {
-    return ["Avansul nu se returnează, pentru că ați anulat cu mai puțin de 24 de ore înainte."];
+    return [
+      {
+        en: "The deposit is not returned, because you cancelled less than 24 hours before.",
+        ro: "Avansul nu se returnează, pentru că ați anulat cu mai puțin de 24 de ore înainte.",
+      },
+    ];
   }
   return [];
 }
 
-export const bookingCancelled = (config: Config, a: Appointment, byPatient: boolean) =>
-  message(config, a, "Programare anulată", [
+export function bookingCancelled(config: Config, a: Appointment, byPatient: boolean) {
+  const time = when(config, a.startsAt);
+  return message(config, a, { en: "Appointment cancelled", ro: "Programare anulată" }, [
     byPatient
-      ? `Ați anulat programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`
-      : `Clinica a anulat programarea de ${when(config, a.startsAt)}, la ${a.specialistName}. ` +
-        "Ne pare rău. Puteți alege altă oră pe site.",
+      ? {
+          en: `You cancelled your appointment on ${time.en}, with ${a.specialistName}.`,
+          ro: `Ați anulat programarea de ${time.ro}, la ${a.specialistName}.`,
+        }
+      : {
+          en:
+            `The clinic cancelled your appointment on ${time.en}, with ${a.specialistName}. ` +
+            "We are sorry. You can choose another time on the website.",
+          ro:
+            `Clinica a anulat programarea de ${time.ro}, la ${a.specialistName}. ` +
+            "Ne pare rău. Puteți alege altă oră pe site.",
+        },
     ...aboutDeposit(a),
   ]);
+}
 
-export const reminder = (config: Config, a: Appointment) =>
-  message(config, a, "Vă așteptăm în curând", [
-    `Vă reamintim de programarea de ${when(config, a.startsAt)}, la ${a.specialistName}.`,
+export function reminder(config: Config, a: Appointment) {
+  const time = when(config, a.startsAt);
+  return message(config, a, { en: "See you soon", ro: "Vă așteptăm în curând" }, [
+    {
+      en: `This is a reminder of your appointment on ${time.en}, with ${a.specialistName}.`,
+      ro: `Vă reamintim de programarea de ${time.ro}, la ${a.specialistName}.`,
+    },
     ...where(a),
   ]);
+}
+
+export function paidTooLate(config: Config, a: Appointment) {
+  const time = when(config, a.startsAt);
+  return message(config, a, { en: "Payment came too late", ro: "Plata a ajuns prea târziu" }, [
+    {
+      en: `We received the deposit for ${time.en}, but the appointment was no longer valid.`,
+      ro: `Am primit avansul pentru ${time.ro}, dar programarea nu mai era valabilă.`,
+    },
+    {
+      en: "The deposit will be returned. You can choose another time on the website.",
+      ro: "Avansul vă va fi returnat. Puteți alege altă oră pe site.",
+    },
+  ]);
+}
+
+const PASSWORD_EMAILS = {
+  invited: (clinic: string) => ({
+    subject: { en: "Your account at the clinic", ro: "Contul dumneavoastră la clinică" },
+    before: {
+      en: `You have a new specialist account at ${clinic}. Choose your password here:`,
+      ro: `Vi s-a creat un cont de specialist la ${clinic}. Alegeți parola aici:`,
+    },
+    after: { en: "The link works for 7 days.", ro: "Linkul este valabil 7 zile." },
+  }),
+  forgotten: () => ({
+    subject: { en: "Choose a new password", ro: "Alegeți o parolă nouă" },
+    before: {
+      en: "You asked for a new password. You can choose it here:",
+      ro: "Ați cerut o parolă nouă. O puteți alege aici:",
+    },
+    after: {
+      en: "The link works for one hour. If you did not ask for this, ignore this message.",
+      ro: "Linkul este valabil o oră. Dacă nu ați cerut dumneavoastră acest lucru, ignorați mesajul.",
+    },
+  }),
+};
 
 export function choosePassword(
   config: Config,
-  user: { fullName: string },
+  user: { fullName: string; language: Language | null },
   link: string,
-  reason: "forgotten" | "invited",
+  reason: keyof typeof PASSWORD_EMAILS,
 ) {
-  const invited = reason === "invited";
+  const language = user.language ?? config.language;
+  const { subject, before, after } = PASSWORD_EMAILS[reason](config.clinicName);
   return {
-    subject: invited ? "Contul dumneavoastră la clinică" : "Alegeți o parolă nouă",
+    subject: subject[language],
     body: [
-      `Bună ziua, ${user.fullName},`,
-      invited
-        ? `Vi s-a creat un cont de specialist la ${config.clinicName}. Alegeți parola aici:`
-        : "Ați cerut o parolă nouă. O puteți alege aici:",
+      hello(user.fullName)[language],
+      before[language],
       link,
-      invited
-        ? "Linkul este valabil 7 zile."
-        : "Linkul este valabil o oră. Dacă nu ați cerut dumneavoastră acest lucru, ignorați mesajul.",
+      after[language],
       config.clinicName,
     ].join("\n\n"),
   };
 }
-
-export const paidTooLate = (config: Config, a: Appointment) =>
-  message(config, a, "Plata a ajuns prea târziu", [
-    `Am primit avansul pentru ${when(config, a.startsAt)}, dar programarea nu mai era valabilă.`,
-    "Avansul vă va fi returnat. Puteți alege altă oră pe site.",
-  ]);

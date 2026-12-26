@@ -2,14 +2,19 @@ import { randomBytes } from "node:crypto";
 import Stripe from "stripe";
 import type { Config } from "../config.ts";
 import { AppError } from "../errors.ts";
+import type { Text } from "../language.ts";
+import type { Language } from "../schemas.ts";
 
 export type Checkout = {
   appointmentId: number;
   amountCents: number;
   currency: string;
   email: string;
+  language: Language;
   expiresAt: Date;
 };
+
+const DEPOSIT: Text = { en: "Appointment deposit", ro: "Avans programare" };
 
 export type PaymentProvider = {
   /** The demo provider has its own page on this site, where no money is involved. */
@@ -31,7 +36,7 @@ function demoProvider(config: Config): PaymentProvider {
     demo: true,
     async createCheckout() {
       const sessionId = `demo_${randomBytes(12).toString("hex")}`;
-      return { sessionId, url: `${config.appUrl}/plata-demo/${sessionId}` };
+      return { sessionId, url: `${config.appUrl}/demo-payment/${sessionId}` };
     },
     readPaidSession() {
       return null;
@@ -43,12 +48,13 @@ function stripeProvider(config: Config): PaymentProvider {
   const stripe = new Stripe(config.stripeSecretKey);
   return {
     demo: false,
-    async createCheckout({ appointmentId, amountCents, currency, email, expiresAt }) {
-      const back = `${config.appUrl}/programari/${appointmentId}`;
+    async createCheckout({ appointmentId, amountCents, currency, email, language, expiresAt }) {
+      const back = `${config.appUrl}/appointments/${appointmentId}`;
       const session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
           customer_email: email,
+          locale: language,
           client_reference_id: String(appointmentId),
           line_items: [
             {
@@ -57,7 +63,7 @@ function stripeProvider(config: Config): PaymentProvider {
                 currency: currency.toLowerCase(),
                 unit_amount: amountCents,
                 // No service name: Stripe does not need to know why someone sees a doctor.
-                product_data: { name: `Avans programare, ${config.clinicName}` },
+                product_data: { name: `${DEPOSIT[language]}, ${config.clinicName}` },
               },
             },
           ],
@@ -76,7 +82,10 @@ function stripeProvider(config: Config): PaymentProvider {
       try {
         event = stripe.webhooks.constructEvent(rawBody, signature, config.stripeWebhookSecret);
       } catch {
-        throw new AppError(400, "bad_signature", "The signature is not valid.");
+        throw new AppError(400, "bad_signature", {
+          en: "The signature is not valid.",
+          ro: "Semnătura nu este valabilă.",
+        });
       }
       if (event.type === "checkout.session.async_payment_succeeded") return event.data.object.id;
       if (event.type === "checkout.session.completed") {

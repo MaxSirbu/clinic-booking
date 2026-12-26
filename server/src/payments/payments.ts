@@ -14,7 +14,11 @@ export async function startPayment(ctx: Context, user: User, id: number): Promis
   const { pool, config, payments } = ctx;
   const now = ctx.now();
   const appointment = await findAppointmentFor(pool, user, id);
-  if (!payments) throw new AppError(409, "payments_off", "Plata online nu este disponibilă.");
+  if (!payments)
+    throw new AppError(409, "payments_off", {
+      en: "Online payment is not available.",
+      ro: "Plata online nu este disponibilă.",
+    });
 
   const existing = await findCheckoutUrl(pool, id);
   if (appointment.status === "awaiting_payment" && existing) return existing;
@@ -29,11 +33,10 @@ export async function startPayment(ctx: Context, user: User, id: number): Promis
     [id, new Date(now.getTime() + 31 * MINUTE), new Date(now.getTime() + PAYMENT_TIME), now],
   );
   if (!held.rows[0]) {
-    throw new AppError(
-      409,
-      "nothing_to_pay",
-      "Pentru această programare nu mai este nimic de plătit.",
-    );
+    throw new AppError(409, "nothing_to_pay", {
+      en: "There is nothing left to pay for this appointment.",
+      ro: "Pentru această programare nu mai este nimic de plătit.",
+    });
   }
 
   const { sessionId, url } = await payments.createCheckout({
@@ -41,6 +44,7 @@ export async function startPayment(ctx: Context, user: User, id: number): Promis
     amountCents: appointment.depositCents,
     currency: config.currency,
     email: appointment.patientEmail,
+    language: appointment.patientLanguage ?? config.language,
     expiresAt: new Date(held.rows[0].until),
   });
   await pool.query(
@@ -129,5 +133,6 @@ export async function markRefunded(db: Db, appointmentId: number) {
     "UPDATE payments SET status = 'refunded' WHERE appointment_id = $1 AND status = 'refund_due'",
     [appointmentId],
   );
-  if (updated.rowCount === 0) throw notFound("Nu există o returnare de făcut.");
+  if (updated.rowCount === 0)
+    throw notFound({ en: "There is no refund to make.", ro: "Nu există o returnare de făcut." });
 }

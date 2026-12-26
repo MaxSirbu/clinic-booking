@@ -51,7 +51,10 @@ export function emailRoutes(app: App, { pool, now, mailer }: Context) {
         [request.params.id, now()],
       );
       if (updated.rowCount === 0) {
-        throw new AppError(409, "not_failed", "Emailul nu este în starea „eșuat”.");
+        throw new AppError(409, "not_failed", {
+          en: "This email has not failed.",
+          ro: "Emailul nu este în starea „eșuat”.",
+        });
       }
       return reply.code(204).send(null);
     },

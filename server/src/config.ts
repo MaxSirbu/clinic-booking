@@ -1,3 +1,6 @@
+import { isLanguage } from "./language.ts";
+import type { Language } from "./schemas.ts";
+
 type PaymentMode = "off" | "demo" | "stripe";
 
 export type Config = {
@@ -10,6 +13,8 @@ export type Config = {
   /** Public address of the site. Used in email links and to check where requests come from. */
   appUrl: string;
   clinicName: string;
+  /** What a visitor sees first. Everyone can switch to the other language. */
+  language: Language;
   /** Working hours are stored as local time, so the clinic's time zone matters. */
   timeZone: string;
   currency: string;
@@ -47,6 +52,9 @@ export function loadConfig(env: Env = process.env): Config {
   const port = Number(env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT is not valid.");
 
+  const language = env.CLINIC_LANGUAGE || "en";
+  if (!isLanguage(language)) throw new Error("CLINIC_LANGUAGE must be en or ro.");
+
   return {
     production: env.NODE_ENV === "production",
     host: env.HOST ?? "127.0.0.1",
@@ -55,11 +63,12 @@ export function loadConfig(env: Env = process.env): Config {
     trustedProxies: Number(env.TRUSTED_PROXIES ?? 0),
     // Render tells its services their own address.
     appUrl: new URL(env.APP_URL ?? env.RENDER_EXTERNAL_URL ?? `http://localhost:${port}`).origin,
-    clinicName: env.CLINIC_NAME ?? "Clinica Demo",
+    clinicName: env.CLINIC_NAME ?? "Demo Clinic",
+    language,
     timeZone: env.CLINIC_TIME_ZONE ?? "Europe/Chisinau",
     currency: env.CURRENCY ?? "MDL",
     smtpUrl: env.SMTP_URL || null,
-    emailFrom: env.EMAIL_FROM ?? "Clinica Demo <programari@clinic.example>",
+    emailFrom: env.EMAIL_FROM ?? "Demo Clinic <appointments@clinic.example>",
     ...readPayments(env),
   };
 }

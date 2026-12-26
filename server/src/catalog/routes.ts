@@ -10,7 +10,7 @@ export function catalogRoutes(app: App, { config, pool, payments }: Context) {
     {
       schema: {
         tags: ["Catalog"],
-        summary: "Name, time zone and rules of the clinic",
+        summary: "Name, language, time zone and rules of the clinic",
         response: {
           200: ClinicView,
         },
@@ -18,6 +18,7 @@ export function catalogRoutes(app: App, { config, pool, payments }: Context) {
     },
     async () => ({
       name: config.clinicName,
+      language: config.language,
       timeZone: config.timeZone,
       currency: config.currency,
       depositsOnline: payments !== null,
