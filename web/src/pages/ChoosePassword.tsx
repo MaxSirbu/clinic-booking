@@ -4,9 +4,11 @@ import { Link } from "react-router";
 import { api } from "../api.ts";
 import { Failure, Field, onSubmit } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
+import { useLanguage } from "../language.ts";
 import { meQuery } from "../queries.ts";
 
 export function ChoosePassword() {
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   // The token stays out of the page's address after this, so it is not kept in the history.
   const [token] = useState(() => window.location.hash.slice(1));
@@ -22,29 +24,29 @@ export function ChoosePassword() {
 
   if (choose.isSuccess) {
     return (
-      <Page title="Parola este salvată" narrow>
-        <p>Puteți intra în cont cu parola nouă.</p>
-        <Link className="button" to="/intrare">
-          Intrați în cont
+      <Page title={t.choosePassword.saved} narrow>
+        <p>{t.choosePassword.savedWhy}</p>
+        <Link className="button" to="/sign-in">
+          {t.menu.signIn}
         </Link>
       </Page>
     );
   }
   return (
-    <Page title="Alegeți parola" narrow>
+    <Page title={t.choosePassword.title} narrow>
       <form onSubmit={onSubmit(choose.mutate)}>
         <Field
-          label="Parola nouă"
+          label={t.choosePassword.label}
           name="password"
           type="password"
           autoComplete="new-password"
           minLength={10}
           required
-          hint="Cel puțin 10 caractere."
+          hint={t.choosePassword.hint}
         />
         <Failure error={choose.error} />
         <button className="button" type="submit" disabled={choose.isPending}>
-          Salvați parola
+          {t.choosePassword.submit}
         </button>
       </form>
     </Page>

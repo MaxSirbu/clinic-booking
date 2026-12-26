@@ -6,15 +6,17 @@ import { AppointmentCard } from "../components/AppointmentCard.tsx";
 import { Confirm } from "../components/Confirm.tsx";
 import { Failure, ListState } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
-import { STATUS, useFormat } from "../format.ts";
+import { useFormat } from "../format.ts";
+import { useLanguage } from "../language.ts";
 import { useAppointment, useClinic, useMe } from "../queries.ts";
 
 export function AppointmentPage() {
+  const { t } = useLanguage();
   const { id = "" } = useParams();
   const appointment = useAppointment(id);
 
   return (
-    <Page title="Programare" narrow>
+    <Page title={t.appointment.title} narrow>
       <ListState query={appointment}>{null}</ListState>
       {appointment.data && <Details appointment={appointment.data} />}
     </Page>
@@ -24,6 +26,7 @@ export function AppointmentPage() {
 function Details({ appointment: a }: { appointment: AppointmentView }) {
   const clinic = useClinic();
   const me = useMe();
+  const { t, pick } = useLanguage();
   const format = useFormat();
   const queryClient = useQueryClient();
   const isPatient = me?.id === a.patientId;
@@ -50,16 +53,16 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
   });
 
   const lines = [
-    { label: "Serviciu", value: a.serviceName },
-    { label: "Specialist", value: a.specialistName },
-    ...(a.address ? [{ label: "Adresa", value: a.address }] : []),
-    { label: "Preț", value: format.money(a.priceCents) },
+    { label: t.service, value: pick(a.serviceName, a.serviceNameEn) },
+    { label: t.specialist, value: a.specialistName },
+    ...(a.address ? [{ label: t.address, value: a.address }] : []),
+    { label: t.price, value: format.money(a.priceCents) },
   ];
   if (!isPatient) {
-    lines.unshift({ label: "Pacient", value: a.patientName });
+    lines.unshift({ label: t.appointment.patient, value: a.patientName });
     lines.push(
-      { label: "Telefon", value: a.patientPhone ?? "nu a lăsat" },
-      { label: "Email", value: a.patientEmail },
+      { label: t.appointment.phone, value: a.patientPhone ?? t.appointment.noPhone },
+      { label: t.email, value: a.patientEmail },
     );
   }
 
@@ -70,7 +73,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
         hours={`${format.time(a.startsAt)} – ${format.time(a.endsAt)}`}
         lines={lines}
         stamp={{
-          text: STATUS[a.status],
+          text: t.status[a.status],
           bad: a.status === "cancelled" || a.status === "expired" || a.status === "no_show",
         }}
       >
@@ -82,7 +85,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
             disabled={pay.isPending}
             onClick={() => pay.mutate()}
           >
-            Plătiți avansul de {format.money(a.depositCents)}
+            {t.appointment.pay(format.money(a.depositCents))}
           </button>
         )}
       </AppointmentCard>
@@ -97,7 +100,7 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
               disabled={record.isPending || a.status === "completed"}
               onClick={() => record.mutate("completed")}
             >
-              Pacientul a venit
+              {t.appointment.came}
             </button>
             <button
               type="button"
@@ -105,27 +108,27 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
               disabled={record.isPending || a.status === "no_show"}
               onClick={() => record.mutate("no_show")}
             >
-              Nu a venit
+              {t.appointment.didNotCome}
             </button>
           </>
         )}
         {active && !started && (
           <Confirm
-            button="Anulați programarea"
-            question="Anulați programarea?"
-            yes="Da, anulați"
-            no="Nu, păstrați"
+            button={t.appointment.cancel}
+            question={t.appointment.cancelQuestion}
+            yes={t.appointment.cancelYes}
+            no={t.appointment.cancelNo}
             disabled={cancel.isPending}
             onYes={() => cancel.mutate()}
           >
             {a.paymentStatus === "paid" && (
               <p>
                 {!isPatient || early
-                  ? "Avansul va fi returnat."
-                  : `Avansul nu se returnează, pentru că mai sunt mai puțin de ${clinic.freeCancellationHours} de ore.`}
+                  ? t.appointment.depositBack
+                  : t.appointment.depositLost(clinic.freeCancellationHours)}
               </p>
             )}
-            {!isPatient && <p>Pacientul va primi un email.</p>}
+            {!isPatient && <p>{t.appointment.patientIsTold}</p>}
           </Confirm>
         )}
       </div>
@@ -134,22 +137,22 @@ function Details({ appointment: a }: { appointment: AppointmentView }) {
 }
 
 function DepositNote({ appointment: a }: { appointment: AppointmentView }) {
+  const { appointment: t } = useLanguage().t;
   const format = useFormat();
   const deposit = format.money(a.depositCents);
 
   if (a.status === "awaiting_payment" && a.holdExpiresAt) {
     return (
       <p>
-        Ora este păstrată până la <strong>{format.time(a.holdExpiresAt)}</strong>. Programarea se
-        confirmă după plata avansului.
+        {t.heldUntil} <strong>{format.time(a.holdExpiresAt)}</strong>. {t.heldWhy}
       </p>
     );
   }
   if (a.status === "expired" && a.paymentStatus !== "refund_due") {
-    return <p>Avansul nu a fost plătit la timp, așa că ora a devenit liberă pentru alții.</p>;
+    return <p>{t.expired}</p>;
   }
-  if (a.paymentStatus === "paid") return <p>Avans plătit: {deposit}.</p>;
-  if (a.paymentStatus === "refund_due") return <p>Avansul de {deposit} urmează să fie returnat.</p>;
-  if (a.paymentStatus === "refunded") return <p>Avansul de {deposit} a fost returnat.</p>;
+  if (a.paymentStatus === "paid") return <p>{t.paid(deposit)}</p>;
+  if (a.paymentStatus === "refund_due") return <p>{t.refundDue(deposit)}</p>;
+  if (a.paymentStatus === "refunded") return <p>{t.refunded(deposit)}</p>;
   return null;
 }

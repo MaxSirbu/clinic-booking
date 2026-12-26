@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import type { PatientView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
+import { useLanguage } from "../language.ts";
 import { Failure, Field } from "./form.tsx";
 
 /** For the reception: finds the patient the appointment is for. */
@@ -9,6 +10,7 @@ export function PatientPicker(props: {
   value: PatientView | null;
   onChange: (patient: PatientView | null) => void;
 }) {
+  const { t } = useLanguage();
   const [typed, setTyped] = useState("");
   const search = useDeferredValue(typed.trim());
   const { data, error } = useQuery({
@@ -24,7 +26,7 @@ export function PatientPicker(props: {
       <p>
         <strong>{props.value.name}</strong>, {props.value.email}{" "}
         <button type="button" className="link" onClick={() => props.onChange(null)}>
-          Schimbați
+          {t.patient.change}
         </button>
       </p>
     );
@@ -32,14 +34,14 @@ export function PatientPicker(props: {
   return (
     <>
       <Field
-        label="Căutați pacientul"
-        hint="Nume, email sau telefon. Pacientul are nevoie de un cont."
+        label={t.patient.search}
+        hint={t.patient.searchHint}
         type="search"
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
       />
       <Failure error={error} />
-      {search.length >= 2 && data?.length === 0 && <p className="muted">Nu am găsit pe nimeni.</p>}
+      {search.length >= 2 && data?.length === 0 && <p className="muted">{t.patient.nobody}</p>}
       <ul className="options">
         {search.length >= 2 &&
           data?.map((patient) => (

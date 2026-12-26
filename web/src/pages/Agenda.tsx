@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import type { AppointmentView } from "../../../server/src/schemas.ts";
 import { ListState } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
-import { addDays, formatDate, STATUS, useFormat } from "../format.ts";
+import { addDays, useFormat } from "../format.ts";
+import { useLanguage } from "../language.ts";
 import { useAgenda, useMe } from "../queries.ts";
 
 const HOUR_HEIGHT = 6.75; // rem; a longer appointment is a taller block
@@ -11,6 +12,7 @@ const USUAL_DAY = { from: 9, to: 18 };
 
 export function Agenda() {
   const me = useMe();
+  const { t } = useLanguage();
   const format = useFormat();
   const today = format.today();
   const [date, setDate] = useState(today);
@@ -21,18 +23,18 @@ export function Agenda() {
   const columns = [...bySpecialist].sort(([a], [b]) => a.localeCompare(b, "ro"));
 
   return (
-    <Page title={me?.role === "admin" ? "Agenda" : "Agenda mea"}>
+    <Page title={me?.role === "admin" ? t.menu.agenda : t.menu.myAgenda}>
       <div className="agenda-head">
         <p aria-live="polite">
-          {formatDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          {format.date(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         </p>
         <button
           type="button"
           className="button quiet"
           onClick={() => setDate(addDays(date, -1))}
-          aria-label="Ziua anterioară"
+          aria-label={t.agenda.previousDay}
         >
-          Înapoi
+          {t.back}
         </button>
         <button
           type="button"
@@ -40,26 +42,26 @@ export function Agenda() {
           onClick={() => setDate(today)}
           disabled={date === today}
         >
-          Azi
+          {t.agenda.today}
         </button>
         <button
           type="button"
           className="button quiet"
           onClick={() => setDate(addDays(date, 1))}
-          aria-label="Ziua următoare"
+          aria-label={t.agenda.nextDay}
         >
-          Înainte
+          {t.next}
         </button>
         <input
           type="date"
-          aria-label="Alegeți ziua"
+          aria-label={t.agenda.chooseDay}
           value={date}
           onChange={(event) => event.target.value && setDate(event.target.value)}
         />
       </div>
 
       <ListState query={agenda} empty={kept.length === 0}>
-        Nicio programare în această zi.
+        {t.agenda.empty}
       </ListState>
       {kept.length > 0 && <DayGrid columns={columns} isToday={date === today} />}
     </Page>
@@ -68,6 +70,7 @@ export function Agenda() {
 
 /** One column per specialist, with every appointment as tall as it is long. */
 function DayGrid(props: { columns: [string, AppointmentView[]][]; isToday: boolean }) {
+  const { t, pick } = useLanguage();
   const format = useFormat();
   const hourOf = (instant: string) => {
     const [hours = 0, minutes = 0] = format.time(instant).split(":").map(Number);
@@ -105,12 +108,13 @@ function DayGrid(props: { columns: [string, AppointmentView[]][]; isToday: boole
                   height: `${(hourOf(a.endsAt) - hourOf(a.startsAt)) * HOUR_HEIGHT}rem`,
                 }}
               >
-                <Link to={`/programari/${a.id}`} className={`visit ${a.status}`}>
+                <Link to={`/appointments/${a.id}`} className={`visit ${a.status}`}>
                   <strong>{a.patientName}</strong>
                   <span>
-                    {format.time(a.startsAt)} – {format.time(a.endsAt)}, {a.serviceName}
+                    {format.time(a.startsAt)} – {format.time(a.endsAt)},{" "}
+                    {pick(a.serviceName, a.serviceNameEn)}
                   </span>
-                  {a.status !== "confirmed" && <span>{STATUS[a.status]}</span>}
+                  {a.status !== "confirmed" && <span>{t.status[a.status]}</span>}
                 </Link>
               </li>
             ))}

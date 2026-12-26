@@ -1,29 +1,32 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import type { Language } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { clearDraft } from "../draft.ts";
+import { chooseLanguage, useLanguage } from "../language.ts";
 import { meQuery, useClinic, useMe } from "../queries.ts";
 
 const LINKS = {
-  visitor: [["/", "Programare nouă"]],
+  visitor: [["/", "newAppointment"]],
   patient: [
-    ["/", "Programare nouă"],
-    ["/programari", "Programările mele"],
+    ["/", "newAppointment"],
+    ["/appointments", "myAppointments"],
   ],
-  specialist: [["/agenda", "Agenda mea"]],
+  specialist: [["/agenda", "myAgenda"]],
   admin: [
-    ["/agenda", "Agenda"],
-    ["/", "Programare nouă"],
-    ["/administrare/specialisti", "Specialiști"],
-    ["/administrare/servicii", "Servicii"],
-    ["/administrare/returnari", "Returnări"],
-    ["/administrare/emailuri", "Emailuri"],
+    ["/agenda", "agenda"],
+    ["/", "newAppointment"],
+    ["/admin/specialists", "specialists"],
+    ["/admin/services", "services"],
+    ["/admin/refunds", "refunds"],
+    ["/admin/emails", "emails"],
   ],
 } as const;
 
 export function Layout() {
   const clinic = useClinic();
   const me = useMe();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -42,31 +45,33 @@ export function Layout() {
 
   return (
     <>
+      <meta name="description" content={t.description} />
       <a className="skip" href="#content">
-        Treceți la conținut
+        {t.menu.skip}
       </a>
       <header className="top">
         <Link to="/" className="brand">
           <img src="/icon.svg" alt="" width="32" height="32" />
           {clinic.name}
         </Link>
-        <nav aria-label="Principal">
+        <nav aria-label={t.menu.label}>
           {LINKS[me?.role ?? "visitor"].map(([to, label]) => (
             <NavLink key={to} to={to} end>
-              {label}
+              {t.menu[label]}
             </NavLink>
           ))}
         </nav>
         <div className="account">
+          <LanguageButton signedIn={me !== null} />
           {me ? (
             <>
               <span>{me.fullName}</span>
               <button type="button" className="link" onClick={() => signOut.mutate()}>
-                Ieșiți
+                {t.menu.signOut}
               </button>
             </>
           ) : (
-            <NavLink to="/intrare">Intrați în cont</NavLink>
+            <NavLink to="/sign-in">{t.menu.signIn}</NavLink>
           )}
         </div>
       </header>
@@ -74,5 +79,28 @@ export function Layout() {
         <Outlet />
       </div>
     </>
+  );
+}
+
+/** Shows the website in the other language. */
+function LanguageButton({ signedIn }: { signedIn: boolean }) {
+  const { language } = useLanguage();
+  const other = language === "en" ? "ro" : "en";
+  // Emails follow the choice too, so the server has to know it.
+  const save = useMutation({
+    mutationFn: (language: Language) => api("PUT", "/auth/language", { language }),
+  });
+  return (
+    <button
+      type="button"
+      className="link"
+      lang={other}
+      onClick={() => {
+        chooseLanguage(other);
+        if (signedIn) save.mutate(other);
+      }}
+    >
+      {other === "en" ? "English" : "Română"}
+    </button>
   );
 }

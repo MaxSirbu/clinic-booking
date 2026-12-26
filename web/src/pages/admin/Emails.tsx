@@ -3,11 +3,11 @@ import { api } from "../../api.ts";
 import { Failure, ListState } from "../../components/form.tsx";
 import { Page } from "../../components/Page.tsx";
 import { useFormat } from "../../format.ts";
+import { useLanguage } from "../../language.ts";
 import { useEmails } from "../../queries.ts";
 
-const STATUS = { pending: "În așteptare", sent: "Trimis", failed: "Eșuat" };
-
 export function Emails() {
+  const { t } = useLanguage();
   const emails = useEmails();
   const format = useFormat();
   const queryClient = useQueryClient();
@@ -17,15 +17,10 @@ export function Emails() {
   });
 
   return (
-    <Page title="Emailuri">
-      {emails.data?.canSend === false && (
-        <p className="notice">
-          Serverul de email nu este configurat. Mesajele așteaptă aici și pleacă imediat ce acesta
-          este setat.
-        </p>
-      )}
+    <Page title={t.menu.emails}>
+      {emails.data?.canSend === false && <p className="notice">{t.emails.noServer}</p>}
       <ListState query={emails} empty={emails.data?.emails.length === 0}>
-        Nu a fost trimis încă niciun email.
+        {t.emails.empty}
       </ListState>
       <Failure error={retry.error} />
       <ul className="rows">
@@ -37,15 +32,15 @@ export function Emails() {
               <span className="hint">
                 {" "}
                 {format.day(email.createdAt)}, {format.time(email.createdAt)}
-                {email.lastError && `. Eroare: ${email.lastError}`}
+                {email.lastError && `. ${t.emails.error(email.lastError)}`}
               </span>
             </span>
             {email.status === "failed" ? (
               <button type="button" className="link" onClick={() => retry.mutate(email.id)}>
-                Eșuat. Trimiteți din nou
+                {t.emails.retry}
               </button>
             ) : (
-              <span className={`status ${email.status}`}>{STATUS[email.status]}</span>
+              <span className={`status ${email.status}`}>{t.emails.status[email.status]}</span>
             )}
           </li>
         ))}

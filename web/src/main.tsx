@@ -7,6 +7,7 @@ import { BrowserRouter } from "react-router";
 import { App } from "./App.tsx";
 import { ApiError } from "./api.ts";
 import { ErrorPage } from "./components/ErrorPage.tsx";
+import { currentTexts } from "./language.ts";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,7 +24,7 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ErrorPage>
-          <Suspense fallback={<p className="loading">Se încarcă…</p>}>
+          <Suspense fallback={<p className="loading">{currentTexts().loading}</p>}>
             <App />
           </Suspense>
         </ErrorPage>

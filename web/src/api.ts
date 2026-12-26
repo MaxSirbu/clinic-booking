@@ -1,3 +1,5 @@
+import { currentLanguage, currentTexts } from "./language.ts";
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -17,15 +19,14 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
+      headers: {
+        "accept-language": currentLanguage(), // Errors are answered in it.
+        ...(body !== undefined && { "content-type": "application/json" }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(
-      0,
-      "offline",
-      "Nu ne putem conecta. Verificați internetul și încercați din nou.",
-    );
+    throw new ApiError(0, "offline", currentTexts().errors.offline);
   }
   if (response.status === 204) return undefined as T;
 
@@ -34,7 +35,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
     throw new ApiError(
       response.status,
       data?.code ?? "unknown",
-      data?.message ?? "Serverul nu răspunde. Încercați din nou peste un minut.",
+      data?.message ?? currentTexts().errors.noAnswer,
     );
   }
   return data as T;

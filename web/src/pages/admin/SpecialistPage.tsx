@@ -5,22 +5,22 @@ import type { AdminSpecialistView, Shift } from "../../../../server/src/schemas.
 import { api } from "../../api.ts";
 import { Failure, Field, ListState, onSubmit, text } from "../../components/form.tsx";
 import { Page } from "../../components/Page.tsx";
-import { formatDate, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
+import { useLanguage } from "../../language.ts";
 import { useAdminServices, useAdminSpecialists, useTimeOff } from "../../queries.ts";
 import { ProfileFields, readProfile } from "./Specialists.tsx";
 
-const WEEKDAYS = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
-
 export function SpecialistPage() {
+  const { t } = useLanguage();
   const id = Number(useParams().id);
   const specialists = useAdminSpecialists();
   const services = useAdminServices();
   const person = specialists.data?.find((s) => s.id === id);
 
   return (
-    <Page title={person?.name ?? "Specialist"}>
+    <Page title={person?.name ?? t.specialist}>
       <ListState query={specialists} empty={!person}>
-        Specialistul nu există.
+        {t.specialists.notFound}
       </ListState>
       {person && services.data && (
         <div className="sections">
@@ -46,6 +46,7 @@ function useRefresh() {
 }
 
 function Profile({ person }: { person: AdminSpecialistView }) {
+  const { specialists: t } = useLanguage().t;
   const save = useMutation({
     mutationFn: (form: FormData) =>
       api("PUT", `/admin/specialists/${person.id}`, readProfile(form)),
@@ -53,12 +54,12 @@ function Profile({ person }: { person: AdminSpecialistView }) {
   });
   return (
     <section>
-      <h2>Profil</h2>
-      <p className="muted">Contul: {person.email}</p>
+      <h2>{t.profile}</h2>
+      <p className="muted">{t.account(person.email)}</p>
       <form onSubmit={onSubmit(save.mutate)}>
         <ProfileFields person={person} />
         <Failure error={save.error} />
-        <SaveButton label="Salvați profilul" mutation={save} />
+        <SaveButton label={t.saveProfile} mutation={save} />
       </form>
     </section>
   );
@@ -68,17 +69,19 @@ function SaveButton(props: {
   label: string;
   mutation: { isPending: boolean; isSuccess: boolean };
 }) {
+  const { t } = useLanguage();
   return (
     <div className="actions">
       <button type="submit" className="button" disabled={props.mutation.isPending}>
         {props.label}
       </button>
-      {props.mutation.isSuccess && <p role="status">Salvat.</p>}
+      {props.mutation.isSuccess && <p role="status">{t.specialists.saved}</p>}
     </div>
   );
 }
 
 function WorkingHours({ person }: { person: AdminSpecialistView }) {
+  const { t } = useLanguage();
   const [shifts, setShifts] = useState<Shift[]>(person.workingHours);
   const save = useMutation({
     mutationFn: () => api("PUT", `/admin/specialists/${person.id}/working-hours`, shifts),
@@ -93,10 +96,10 @@ function WorkingHours({ person }: { person: AdminSpecialistView }) {
 
   return (
     <section>
-      <h2>Program de lucru</h2>
+      <h2>{t.hours.title}</h2>
       <form onSubmit={onSubmit(() => save.mutate())}>
         <ul className="hours-form">
-          {WEEKDAYS.map((name, i) => {
+          {t.hours.weekdays.map((name, i) => {
             const weekday = i + 1;
             const today = shifts
               .map((shift, index) => ({ shift, index }))
@@ -106,12 +109,12 @@ function WorkingHours({ person }: { person: AdminSpecialistView }) {
               <li key={name}>
                 <h3>{name}</h3>
                 <div>
-                  {today.length === 0 && <p className="muted">Liber</p>}
+                  {today.length === 0 && <p className="muted">{t.hours.free}</p>}
                   {today.map(({ shift, index }) => (
                     <div key={index} className="shift">
                       <input
                         type="time"
-                        aria-label={`${name}, de la`}
+                        aria-label={t.hours.from(name)}
                         value={shift.start}
                         onChange={(event) => edit(index, { start: event.target.value })}
                         required
@@ -119,7 +122,7 @@ function WorkingHours({ person }: { person: AdminSpecialistView }) {
                       <span aria-hidden="true">–</span>
                       <input
                         type="time"
-                        aria-label={`${name}, până la`}
+                        aria-label={t.hours.to(name)}
                         value={shift.end}
                         onChange={(event) => edit(index, { end: event.target.value })}
                         required
@@ -127,10 +130,10 @@ function WorkingHours({ person }: { person: AdminSpecialistView }) {
                       <button
                         type="button"
                         className="link"
-                        aria-label={`Ștergeți intervalul ${shift.start}–${shift.end}, ${name}`}
+                        aria-label={t.hours.remove(`${shift.start}–${shift.end}`, name)}
                         onClick={() => change(shifts.filter((_, other) => other !== index))}
                       >
-                        Ștergeți
+                        {t.remove}
                       </button>
                     </div>
                   ))}
@@ -138,7 +141,7 @@ function WorkingHours({ person }: { person: AdminSpecialistView }) {
                 <button
                   type="button"
                   className="link"
-                  aria-label={`Adăugați un interval ${name}`}
+                  aria-label={t.hours.add(name)}
                   onClick={() =>
                     change([
                       ...shifts,
@@ -148,24 +151,26 @@ function WorkingHours({ person }: { person: AdminSpecialistView }) {
                     ])
                   }
                 >
-                  Adăugați
+                  {t.add}
                 </button>
               </li>
             );
           })}
         </ul>
-        <p className="hint">Pentru o pauză de prânz, puneți două intervale în aceeași zi.</p>
+        <p className="hint">{t.hours.hint}</p>
         <Failure error={save.error} />
-        <SaveButton label="Salvați programul" mutation={save} />
+        <SaveButton label={t.hours.save} mutation={save} />
       </form>
     </section>
   );
 }
 
 function TimeOff({ specialistId }: { specialistId: number }) {
+  const { t } = useLanguage();
   const timeOff = useTimeOff(specialistId);
   const refresh = useRefresh();
-  const today = useFormat().today();
+  const format = useFormat();
+  const today = format.today();
   const [from, setFrom] = useState("");
 
   const add = useMutation({
@@ -181,13 +186,13 @@ function TimeOff({ specialistId }: { specialistId: number }) {
     mutationFn: (id: number) => api("DELETE", `/admin/time-off/${id}`),
     onSuccess: refresh,
   });
-  const show = (date: string) => formatDate(date, { day: "numeric", month: "long" });
+  const show = (date: string) => format.date(date, { day: "numeric", month: "long" });
 
   return (
     <section>
-      <h2>Zile libere</h2>
+      <h2>{t.timeOff.title}</h2>
       <ListState query={timeOff} empty={timeOff.data?.length === 0}>
-        Nicio zi liberă planificată.
+        {t.timeOff.empty}
       </ListState>
       {timeOff.data && timeOff.data.length > 0 && (
         <ul className="rows">
@@ -200,7 +205,7 @@ function TimeOff({ specialistId }: { specialistId: number }) {
               </strong>
               <span>{period.reason}</span>
               <button type="button" className="link" onClick={() => remove.mutate(period.id)}>
-                Ștergeți
+                {t.remove}
               </button>
             </li>
           ))}
@@ -209,7 +214,7 @@ function TimeOff({ specialistId }: { specialistId: number }) {
       <form onSubmit={onSubmit(add.mutate)} className="time-off-form">
         <div className="fields">
           <Field
-            label="Prima zi"
+            label={t.timeOff.first}
             name="from"
             type="date"
             min={today}
@@ -217,11 +222,11 @@ function TimeOff({ specialistId }: { specialistId: number }) {
             onChange={(event) => setFrom(event.target.value)}
             required
           />
-          <Field label="Ultima zi" name="to" type="date" min={from || today} required />
+          <Field label={t.timeOff.last} name="to" type="date" min={from || today} required />
         </div>
-        <Field label="Motiv (opțional)" name="reason" maxLength={200} />
+        <Field label={t.timeOff.reason} name="reason" maxLength={200} />
         <Failure error={add.error ?? remove.error} />
-        <SaveButton label="Adăugați zilele libere" mutation={add} />
+        <SaveButton label={t.timeOff.add} mutation={add} />
       </form>
     </section>
   );

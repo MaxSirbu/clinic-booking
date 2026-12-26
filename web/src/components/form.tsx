@@ -1,4 +1,5 @@
 import { type FormEvent, type InputHTMLAttributes, type ReactNode, useId } from "react";
+import { useLanguage } from "../language.ts";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string };
 
@@ -32,8 +33,9 @@ export function ListState(props: {
   empty?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useLanguage();
   if (props.query.error) return <Failure error={props.query.error} />;
-  if (props.query.isPending) return <p className="muted">Se încarcă…</p>;
+  if (props.query.isPending) return <p className="muted">{t.loading}</p>;
   if (props.empty) return <p className="muted">{props.children}</p>;
   return null;
 }

@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router
 import type { UserView } from "../../server/src/schemas.ts";
 import { Layout } from "./components/Layout.tsx";
 import { Page } from "./components/Page.tsx";
+import { useLanguage } from "./language.ts";
 import { Agenda } from "./pages/Agenda.tsx";
 import { AppointmentPage } from "./pages/AppointmentPage.tsx";
 import { Emails } from "./pages/admin/Emails.tsx";
@@ -30,18 +31,19 @@ function Only(props: { roles?: UserView["role"][]; children: ReactNode }) {
   const { pathname } = useLocation();
   if (!me) {
     const wayBack: WayBack = { page: pathname, ownerId: owner?.id };
-    return <Navigate to="/intrare" replace state={wayBack} />;
+    return <Navigate to="/sign-in" replace state={wayBack} />;
   }
   if (props.roles && !props.roles.includes(me.role)) return <NotFound />;
   return props.children;
 }
 
 function NotFound() {
+  const { t } = useLanguage();
   return (
-    <Page title="Pagina nu există" narrow>
-      <p>Adresa este greșită sau pagina nu este pentru contul dumneavoastră.</p>
+    <Page title={t.errors.notFound} narrow>
+      <p>{t.errors.notFoundWhy}</p>
       <Link className="button" to="/">
-        Mergeți la început
+        {t.errors.goToStart}
       </Link>
     </Page>
   );
@@ -52,12 +54,12 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Booking />} />
-        <Route path="/intrare" element={<SignIn />} />
-        <Route path="/cont-nou" element={<Register />} />
-        <Route path="/parola-uitata" element={<ForgotPassword />} />
-        <Route path="/parola-noua" element={<ChoosePassword />} />
+        <Route path="/sign-in" element={<SignIn />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/new-password" element={<ChoosePassword />} />
         <Route
-          path="/programari"
+          path="/appointments"
           element={
             <Only roles={["patient"]}>
               <MyAppointments />
@@ -65,7 +67,7 @@ export function App() {
           }
         />
         <Route
-          path="/programari/:id"
+          path="/appointments/:id"
           element={
             <Only>
               <AppointmentPage />
@@ -73,7 +75,7 @@ export function App() {
           }
         />
         <Route
-          path="/plata-demo/:sessionId"
+          path="/demo-payment/:sessionId"
           element={
             <Only roles={["patient"]}>
               <DemoPayment />
@@ -89,18 +91,18 @@ export function App() {
           }
         />
         <Route
-          path="/administrare"
+          path="/admin"
           element={
             <Only roles={["admin"]}>
               <Outlet />
             </Only>
           }
         >
-          <Route path="servicii" element={<Services />} />
-          <Route path="specialisti" element={<Specialists />} />
-          <Route path="specialisti/:id" element={<SpecialistPage />} />
-          <Route path="returnari" element={<Refunds />} />
-          <Route path="emailuri" element={<Emails />} />
+          <Route path="services" element={<Services />} />
+          <Route path="specialists" element={<Specialists />} />
+          <Route path="specialists/:id" element={<SpecialistPage />} />
+          <Route path="refunds" element={<Refunds />} />
+          <Route path="emails" element={<Emails />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

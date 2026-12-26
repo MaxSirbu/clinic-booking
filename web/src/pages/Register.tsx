@@ -4,10 +4,12 @@ import type { UserView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { Failure, Field, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
+import { useLanguage } from "../language.ts";
 import { meQuery, useMe } from "../queries.ts";
 import { useWayBack } from "./SignIn.tsx";
 
 export function Register() {
+  const { t } = useLanguage();
   const me = useMe();
   const location = useLocation();
   const wayBack = useWayBack();
@@ -26,37 +28,37 @@ export function Register() {
 
   if (me) return <Navigate to={wayBack(me)} replace />;
   return (
-    <Page title="Creați un cont" narrow>
-      <p>Aveți nevoie de cont ca să vedeți și să anulați programările.</p>
+    <Page title={t.register.title} narrow>
+      <p>{t.register.why}</p>
       <form onSubmit={onSubmit(register.mutate)}>
-        <Field label="Nume și prenume" name="fullName" autoComplete="name" minLength={2} required />
-        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label={t.fullName} name="fullName" autoComplete="name" minLength={2} required />
+        <Field label={t.email} name="email" type="email" autoComplete="email" required />
         <Field
-          label="Telefon (opțional)"
+          label={t.register.phone}
           name="phone"
           type="tel"
           autoComplete="tel"
           pattern="\+?[0-9 ]{6,20}"
-          hint="Ca să vă putem suna dacă se schimbă ceva."
+          hint={t.register.phoneHint}
         />
         <Field
-          label="Parola"
+          label={t.password}
           name="password"
           type="password"
           autoComplete="new-password"
           minLength={10}
           required
-          hint="Cel puțin 10 caractere. Câteva cuvinte la întâmplare sunt o alegere bună."
+          hint={t.register.passwordHint}
         />
         <Failure error={register.error} />
         <button className="button" type="submit" disabled={register.isPending}>
-          Creați contul
+          {t.register.submit}
         </button>
       </form>
       <p>
-        Aveți deja cont?{" "}
-        <Link to="/intrare" state={location.state}>
-          Intrați în cont
+        {t.register.haveAccount}{" "}
+        <Link to="/sign-in" state={location.state}>
+          {t.menu.signIn}
         </Link>
       </p>
     </Page>

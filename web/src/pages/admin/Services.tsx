@@ -5,36 +5,39 @@ import { api } from "../../api.ts";
 import { Failure, Field, ListState, onSubmit, text } from "../../components/form.tsx";
 import { Modal } from "../../components/Modal.tsx";
 import { Page } from "../../components/Page.tsx";
-import { minutes, useFormat } from "../../format.ts";
+import { useFormat } from "../../format.ts";
+import { useLanguage } from "../../language.ts";
 import { useAdminServices } from "../../queries.ts";
 
 export function Services() {
+  const { t, pick } = useLanguage();
   const services = useAdminServices();
   const format = useFormat();
   const [edited, setEdited] = useState<ServiceView | "new" | null>(null);
 
   return (
-    <Page title="Servicii">
+    <Page title={t.menu.services}>
       <ListState query={services} empty={services.data?.length === 0}>
-        Nu există servicii. Adăugați primul, ca pacienții să se poată programa.
+        {t.services.empty}
       </ListState>
       <ul className="rows">
         {services.data?.map((service) => (
           <li key={service.id}>
             <button type="button" className="link" onClick={() => setEdited(service)}>
-              {service.name}
+              {pick(service.name, service.nameEn)}
             </button>
             <span>
-              {minutes(service.durationMinutes)}, {format.money(service.priceCents)}
-              {service.depositCents > 0 && `, avans ${format.money(service.depositCents)}`}
+              {t.minutes(service.durationMinutes)}, {format.money(service.priceCents)}
+              {service.depositCents > 0 &&
+                `, ${t.services.deposit(format.money(service.depositCents))}`}
             </span>
-            {!service.active && <span className="status">Retras</span>}
+            {!service.active && <span className="status">{t.services.retired}</span>}
           </li>
         ))}
       </ul>
       <div className="actions">
         <button type="button" className="button" onClick={() => setEdited("new")}>
-          Adăugați un serviciu
+          {t.services.add}
         </button>
       </div>
       {edited && (
@@ -45,13 +48,16 @@ export function Services() {
 }
 
 function ServiceForm(props: { service: ServiceView | null; onClose: () => void }) {
+  const { t } = useLanguage();
   const { service } = props;
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (form: FormData) => {
       const body = {
         name: text(form, "name"),
+        nameEn: text(form, "nameEn"),
         description: text(form, "description"),
+        descriptionEn: text(form, "descriptionEn"),
         durationMinutes: Number(form.get("minutes")),
         // The form works in lei, the server in bani.
         priceCents: Math.round(Number(form.get("price")) * 100),
@@ -71,18 +77,36 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
   });
 
   return (
-    <Modal title={service ? "Modificați serviciul" : "Serviciu nou"} onClose={props.onClose}>
+    <Modal title={service ? t.services.edit : t.services.new} onClose={props.onClose}>
       <form onSubmit={onSubmit(save.mutate)}>
-        <Field label="Nume" name="name" defaultValue={service?.name} minLength={2} required />
         <Field
-          label="Descriere"
+          label={t.services.name}
+          name="name"
+          defaultValue={service?.name}
+          minLength={2}
+          required
+        />
+        <Field
+          label={t.services.nameEn}
+          name="nameEn"
+          defaultValue={service?.nameEn}
+          maxLength={100}
+        />
+        <Field
+          label={t.services.description}
           name="description"
           defaultValue={service?.description}
           maxLength={500}
         />
+        <Field
+          label={t.services.descriptionEn}
+          name="descriptionEn"
+          defaultValue={service?.descriptionEn}
+          maxLength={500}
+        />
         <div className="fields">
           <Field
-            label="Durata (minute)"
+            label={t.services.minutes}
             name="minutes"
             type="number"
             min={5}
@@ -91,7 +115,7 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
             required
           />
           <Field
-            label="Preț (lei)"
+            label={t.services.price}
             name="price"
             type="number"
             min={0}
@@ -100,7 +124,7 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
             required
           />
           <Field
-            label="Avans (lei)"
+            label={t.services.depositLei}
             name="deposit"
             type="number"
             min={0}
@@ -111,18 +135,16 @@ function ServiceForm(props: { service: ServiceView | null; onClose: () => void }
         </div>
         <label className="check">
           <input type="checkbox" name="active" defaultChecked={service?.active ?? true} />
-          Se poate programa online
+          {t.services.active}
         </label>
-        {service && (
-          <p className="hint">Programările deja făcute păstrează durata și prețul vechi.</p>
-        )}
+        {service && <p className="hint">{t.services.oldOnes}</p>}
         <Failure error={save.error} />
         <div className="actions">
           <button type="submit" className="button" disabled={save.isPending}>
-            Salvați
+            {t.save}
           </button>
           <button type="button" className="button quiet" onClick={props.onClose}>
-            Renunțați
+            {t.cancel}
           </button>
         </div>
       </form>

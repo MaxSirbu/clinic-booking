@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useLanguage } from "../language.ts";
 
 type Line = { label: string; value: string | null };
 
@@ -10,12 +11,13 @@ export function AppointmentCard(props: {
   stamp?: { text: string; bad: boolean };
   children?: ReactNode;
 }) {
+  const { t } = useLanguage();
   return (
-    <section className="card" aria-label="Cartonașul programării">
+    <section className="card" aria-label={t.card.label}>
       {props.stamp && <p className={props.stamp.bad ? "stamp bad" : "stamp"}>{props.stamp.text}</p>}
       <p className="card-when">
-        <Written value={props.day} blank="Ziua" />
-        <Written value={props.hours} blank="Ora" />
+        <Written value={props.day} blank={t.card.day} />
+        <Written value={props.hours} blank={t.card.hour} />
       </p>
       <dl>
         {props.lines.map((line) => (

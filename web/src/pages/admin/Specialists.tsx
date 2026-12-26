@@ -6,32 +6,34 @@ import { api } from "../../api.ts";
 import { Failure, Field, ListState, onSubmit, text } from "../../components/form.tsx";
 import { Modal } from "../../components/Modal.tsx";
 import { Page } from "../../components/Page.tsx";
+import { useLanguage } from "../../language.ts";
 import { useAdminServices, useAdminSpecialists } from "../../queries.ts";
 
 export function Specialists() {
+  const { t, pick } = useLanguage();
   const specialists = useAdminSpecialists();
   const [adding, setAdding] = useState(false);
 
   return (
-    <Page title="Specialiști">
+    <Page title={t.menu.specialists}>
       <ListState query={specialists} empty={specialists.data?.length === 0}>
-        Nu există specialiști. Adăugați primul.
+        {t.specialists.empty}
       </ListState>
       <ul className="rows">
         {specialists.data?.map((person) => (
           <li key={person.id}>
-            <Link to={`/administrare/specialisti/${person.id}`}>{person.name}</Link>
+            <Link to={`/admin/specialists/${person.id}`}>{person.name}</Link>
             <span>
-              {person.title}
-              {person.workingHours.length === 0 && ", fără program de lucru"}
+              {pick(person.title, person.titleEn)}
+              {person.workingHours.length === 0 && `, ${t.specialists.noHours}`}
             </span>
-            {!person.active && <span className="status">Inactiv</span>}
+            {!person.active && <span className="status">{t.specialists.inactive}</span>}
           </li>
         ))}
       </ul>
       <div className="actions">
         <button type="button" className="button" onClick={() => setAdding(true)}>
-          Adăugați un specialist
+          {t.specialists.add}
         </button>
       </div>
       {adding && <NewSpecialist onClose={() => setAdding(false)} />}
@@ -40,6 +42,7 @@ export function Specialists() {
 }
 
 function NewSpecialist({ onClose }: { onClose: () => void }) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const add = useMutation({
@@ -50,28 +53,22 @@ function NewSpecialist({ onClose }: { onClose: () => void }) {
       }),
     onSuccess: async ({ id }) => {
       await queryClient.invalidateQueries({ queryKey: ["admin", "specialists"] });
-      navigate(`/administrare/specialisti/${id}`);
+      navigate(`/admin/specialists/${id}`);
     },
   });
 
   return (
-    <Modal title="Specialist nou" onClose={onClose}>
+    <Modal title={t.specialists.new} onClose={onClose}>
       <form onSubmit={onSubmit(add.mutate)}>
-        <Field
-          label="Email"
-          name="email"
-          type="email"
-          hint="Aici primește linkul pentru alegerea parolei."
-          required
-        />
+        <Field label={t.email} name="email" type="email" hint={t.specialists.emailHint} required />
         <ProfileFields />
         <Failure error={add.error} />
         <div className="actions">
           <button type="submit" className="button" disabled={add.isPending}>
-            Adăugați
+            {t.add}
           </button>
           <button type="button" className="button quiet" onClick={onClose}>
-            Renunțați
+            {t.cancel}
           </button>
         </div>
       </form>
@@ -80,33 +77,40 @@ function NewSpecialist({ onClose }: { onClose: () => void }) {
 }
 
 export function ProfileFields({ person }: { person?: AdminSpecialistView }) {
+  const { t, pick } = useLanguage();
   const services = useAdminServices();
   return (
     <>
+      <Field label={t.fullName} name="name" defaultValue={person?.name} minLength={2} required />
       <Field
-        label="Nume și prenume"
-        name="name"
-        defaultValue={person?.name}
-        minLength={2}
-        required
-      />
-      <Field
-        label="Specialitate"
+        label={t.specialists.title}
         name="title"
         defaultValue={person?.title}
         minLength={2}
         required
       />
-      <Field label="Despre" name="bio" defaultValue={person?.bio} maxLength={1000} />
       <Field
-        label="Adresa"
+        label={t.specialists.titleEn}
+        name="titleEn"
+        defaultValue={person?.titleEn}
+        maxLength={100}
+      />
+      <Field label={t.specialists.bio} name="bio" defaultValue={person?.bio} maxLength={1000} />
+      <Field
+        label={t.specialists.bioEn}
+        name="bioEn"
+        defaultValue={person?.bioEn}
+        maxLength={1000}
+      />
+      <Field
+        label={t.address}
         name="address"
         defaultValue={person?.address}
         maxLength={200}
-        hint="Pacienții o văd la programare și în emailuri."
+        hint={t.specialists.addressHint}
       />
       <fieldset className="field">
-        <legend>Ce servicii oferă</legend>
+        <legend>{t.specialists.offers}</legend>
         {services.data?.map((service) => (
           <label key={service.id} className="check">
             <input
@@ -115,13 +119,13 @@ export function ProfileFields({ person }: { person?: AdminSpecialistView }) {
               value={service.id}
               defaultChecked={person?.serviceIds.includes(service.id)}
             />
-            {service.name}
+            {pick(service.name, service.nameEn)}
           </label>
         ))}
       </fieldset>
       <label className="check">
         <input type="checkbox" name="active" defaultChecked={person?.active ?? true} />
-        Primește programări online
+        {t.specialists.active}
       </label>
     </>
   );
@@ -130,7 +134,9 @@ export function ProfileFields({ person }: { person?: AdminSpecialistView }) {
 export const readProfile = (form: FormData) => ({
   name: text(form, "name"),
   title: text(form, "title"),
+  titleEn: text(form, "titleEn"),
   bio: text(form, "bio"),
+  bioEn: text(form, "bioEn"),
   address: text(form, "address"),
   active: form.has("active"),
   serviceIds: form.getAll("serviceIds").map(Number),

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { addDays, formatDate, useFormat } from "../format.ts";
+import { addDays, useFormat } from "../format.ts";
+import { useLanguage } from "../language.ts";
 import { useAvailability } from "../queries.ts";
 import { Failure } from "./form.tsx";
 
@@ -7,10 +8,10 @@ const DAYS = 7;
 const LAST_WEEK = 8; // Bookings open 60 days ahead.
 
 const PARTS = [
-  { name: "Dimineața", from: 0, to: 12 },
-  { name: "După-amiaza", from: 12, to: 17 },
-  { name: "Seara", from: 17, to: 24 },
-];
+  { name: "morning", from: 0, to: 12 },
+  { name: "afternoon", from: 12, to: 17 },
+  { name: "evening", from: 17, to: 24 },
+] as const;
 
 export function WeekPicker(props: {
   serviceId: number;
@@ -18,6 +19,7 @@ export function WeekPicker(props: {
   value: string | null;
   onChange: (startsAt: string | null) => void;
 }) {
+  const { t } = useLanguage();
   const format = useFormat();
   const today = format.today();
   const [week, setWeek] = useState(() => {
@@ -51,11 +53,11 @@ export function WeekPicker(props: {
           disabled={week === 0}
           onClick={() => turn(-1)}
         >
-          Înapoi
+          {t.back}
         </button>
         <p aria-live="polite">
-          {formatDate(from, { day: "numeric", month: "long" })} –{" "}
-          {formatDate(addDays(from, DAYS - 1), { day: "numeric", month: "long" })}
+          {format.date(from, { day: "numeric", month: "long" })} –{" "}
+          {format.date(addDays(from, DAYS - 1), { day: "numeric", month: "long" })}
         </p>
         <button
           type="button"
@@ -63,7 +65,7 @@ export function WeekPicker(props: {
           disabled={week === LAST_WEEK}
           onClick={() => turn(1)}
         >
-          Înainte
+          {t.next}
         </button>
       </div>
 
@@ -77,20 +79,18 @@ export function WeekPicker(props: {
               disabled={day.starts.length === 0}
               onClick={() => setPicked(day.date)}
             >
-              <span>{formatDate(day.date, { weekday: "short" })}</span>
-              <strong>{formatDate(day.date, { day: "numeric" })}</strong>
+              <span>{format.date(day.date, { weekday: "short" })}</span>
+              <strong>{format.date(day.date, { day: "numeric" })}</strong>
               <span className="visually-hidden">
-                {day.starts.length === 0 ? "nicio oră liberă" : `${day.starts.length} ore libere`}
+                {day.starts.length === 0 ? t.week.noTimes : t.week.freeTimes(day.starts.length)}
               </span>
             </button>
           </li>
         ))}
       </ul>
 
-      {isPending && <p className="muted">Căutăm orele libere…</p>}
-      {starts && !open && (
-        <p className="muted">Nu sunt ore libere în aceste zile. Încercați săptămâna următoare.</p>
-      )}
+      {isPending && <p className="muted">{t.week.searching}</p>}
+      {starts && !open && <p className="muted">{t.week.empty}</p>}
       {open &&
         PARTS.map((part) => {
           const inPart = open.starts.filter((start) => {
@@ -100,7 +100,7 @@ export function WeekPicker(props: {
           if (inPart.length === 0) return null;
           return (
             <div key={part.name} className="times">
-              <h3>{part.name}</h3>
+              <h3>{t.week[part.name]}</h3>
               <ul>
                 {inPart.map((start) => (
                   <li key={start}>

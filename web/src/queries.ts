@@ -10,10 +10,15 @@ import type {
   UserView,
 } from "../../server/src/schemas.ts";
 import { api } from "./api.ts";
+import { showByDefault } from "./language.ts";
 
 const clinicQuery = queryOptions({
   queryKey: ["clinic"],
-  queryFn: () => api<ClinicView>("GET", "/clinic"),
+  queryFn: async () => {
+    const clinic = await api<ClinicView>("GET", "/clinic");
+    showByDefault(clinic.language);
+    return clinic;
+  },
   staleTime: Number.POSITIVE_INFINITY,
 });
 

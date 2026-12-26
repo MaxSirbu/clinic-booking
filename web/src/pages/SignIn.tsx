@@ -4,6 +4,7 @@ import type { UserView } from "../../../server/src/schemas.ts";
 import { api } from "../api.ts";
 import { Failure, Field, onSubmit, text } from "../components/form.tsx";
 import { Page } from "../components/Page.tsx";
+import { useLanguage } from "../language.ts";
 import { meQuery, useMe } from "../queries.ts";
 
 export type WayBack = { page: string; ownerId?: number };
@@ -13,11 +14,12 @@ export function useWayBack(): (user: UserView) => string {
   const back = useLocation().state as WayBack | null;
   return (user) => {
     if (back && (back.ownerId ?? user.id) === user.id) return back.page;
-    return user.role === "patient" ? "/programari" : "/agenda";
+    return user.role === "patient" ? "/appointments" : "/agenda";
   };
 }
 
 export function SignIn() {
+  const { t } = useLanguage();
   const me = useMe();
   const location = useLocation();
   const wayBack = useWayBack();
@@ -34,11 +36,11 @@ export function SignIn() {
 
   if (me) return <Navigate to={wayBack(me)} replace />;
   return (
-    <Page title="Intrați în cont" narrow>
+    <Page title={t.menu.signIn} narrow>
       <form onSubmit={onSubmit(signIn.mutate)}>
-        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label={t.email} name="email" type="email" autoComplete="email" required />
         <Field
-          label="Parola"
+          label={t.password}
           name="password"
           type="password"
           autoComplete="current-password"
@@ -46,16 +48,16 @@ export function SignIn() {
         />
         <Failure error={signIn.error} />
         <button className="button" type="submit" disabled={signIn.isPending}>
-          Intrați în cont
+          {t.menu.signIn}
         </button>
       </form>
       <p>
-        <Link to="/parola-uitata">Ați uitat parola?</Link>
+        <Link to="/forgot-password">{t.signIn.forgot}</Link>
       </p>
       <p>
-        Sunteți la prima programare?{" "}
-        <Link to="/cont-nou" state={location.state}>
-          Creați un cont
+        {t.signIn.firstTime}{" "}
+        <Link to="/register" state={location.state}>
+          {t.signIn.register}
         </Link>
       </p>
     </Page>

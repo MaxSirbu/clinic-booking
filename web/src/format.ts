@@ -1,4 +1,4 @@
-import type { AppointmentView } from "../../server/src/schemas.ts";
+import { useLanguage } from "./language.ts";
 import { useClinic } from "./queries.ts";
 
 // A local date is a plain "YYYY-MM-DD" text. Working with it in UTC avoids surprises
@@ -11,44 +11,33 @@ export function addDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10);
 }
 
-export const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("ro-RO", { ...options, timeZone: "UTC" }).format(atNoon(date));
+// British English, for the same order of day and month and the same 24-hour clock.
+const LOCALES = { en: "en-GB", ro: "ro-RO" };
 
 /** Everything is shown in the clinic's time, even if the patient is abroad. */
 export function useFormat() {
   const { timeZone, currency } = useClinic();
+  const locale = LOCALES[useLanguage().language];
 
   const dateOf = (instant: string | Date) =>
     new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone }).format(new Date(instant));
+  const date = (localDate: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(atNoon(localDate));
   const time = (instant: string) =>
-    new Intl.DateTimeFormat("ro-RO", { timeStyle: "short", timeZone }).format(new Date(instant));
+    new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(new Date(instant));
   const day = (instant: string) =>
-    formatDate(dateOf(instant), { weekday: "long", day: "numeric", month: "long" });
+    date(dateOf(instant), { weekday: "long", day: "numeric", month: "long" });
 
   return {
     today: () => dateOf(new Date()),
     dateOf,
+    date,
     time,
     day,
     hourOf: (instant: string) => Number(time(instant).slice(0, 2)),
     money: (cents: number) =>
-      `${new Intl.NumberFormat("ro-RO", { maximumFractionDigits: 2 }).format(cents / 100)} ${
+      `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(cents / 100)} ${
         currency === "MDL" || currency === "RON" ? "lei" : currency
       }`,
   };
-}
-
-export const STATUS: Record<AppointmentView["status"], string> = {
-  awaiting_payment: "Așteaptă plata",
-  confirmed: "Confirmată",
-  completed: "Încheiată",
-  no_show: "Neprezentat",
-  cancelled: "Anulată",
-  expired: "Expirată",
-};
-
-/** "un minut", "50 de minute": Romanian adds "de" from 20 up. */
-export function minutes(count: number): string {
-  const rest = count % 100;
-  return `${count} ${count >= 20 && (rest === 0 || rest >= 20) ? "de " : ""}minute`;
 }

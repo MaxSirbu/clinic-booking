@@ -9,13 +9,15 @@ import { Page } from "../components/Page.tsx";
 import { PatientPicker } from "../components/PatientPicker.tsx";
 import { WeekPicker } from "../components/WeekPicker.tsx";
 import { type Draft, EMPTY, useDraft } from "../draft.ts";
-import { minutes, useFormat } from "../format.ts";
+import { useFormat } from "../format.ts";
+import { useLanguage } from "../language.ts";
 import { useClinic, useMe, useServices, useSpecialists } from "../queries.ts";
 import type { WayBack } from "./SignIn.tsx";
 
 export function Booking() {
   const clinic = useClinic();
   const me = useMe();
+  const { language, t, pick } = useLanguage();
   const format = useFormat();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -25,11 +27,11 @@ export function Booking() {
   const specialists = useSpecialists();
 
   // The saved choice can be old. Whatever is no longer offered simply counts as not chosen.
-  const offered = services.data?.filter((service) =>
-    specialists.data?.some((person) => person.serviceIds.includes(service.id)),
-  );
+  const offered = services.data
+    ?.filter((s) => specialists.data?.some((person) => person.serviceIds.includes(s.id)))
+    .sort((a, b) => pick(a.name, a.nameEn).localeCompare(pick(b.name, b.nameEn), language));
   const service = offered?.find((s) =>
-    draft.serviceName ? s.name === draft.serviceName : s.id === draft.serviceId,
+    draft.serviceName ? [s.name, s.nameEn].includes(draft.serviceName) : s.id === draft.serviceId,
   );
   const candidates = specialists.data?.filter(
     (person) => service && person.serviceIds.includes(service.id),
@@ -67,7 +69,7 @@ export function Booking() {
           // The time is held; the next page has a button to try the payment again.
         }
       }
-      navigate(`/programari/${appointment.id}`);
+      navigate(`/appointments/${appointment.id}`);
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === "slot_taken") {
@@ -90,16 +92,16 @@ export function Booking() {
     new Date(Date.parse(startsAt) + service.durationMinutes * 60_000).toISOString();
 
   return (
-    <Page title="Alegeți când veniți la clinică">
+    <Page title={t.booking.title}>
       <div className="booking">
         <div>
           <fieldset>
-            <legend>Pentru ce veniți?</legend>
+            <legend>{t.booking.what}</legend>
             <ListState
               query={services.error ? services : specialists}
               empty={offered?.length === 0}
             >
-              Clinica nu are încă servicii care se pot programa online.
+              {t.booking.nothingOffered}
             </ListState>
             <div className="options">
               {offered?.map((s) => (
@@ -110,10 +112,10 @@ export function Booking() {
                     checked={s.id === service?.id}
                     onChange={() => choose({ serviceId: s.id, serviceName: null })}
                   />
-                  <strong>{s.name}</strong>
-                  <span>{s.description}</span>
+                  <strong>{pick(s.name, s.nameEn)}</strong>
+                  <span>{pick(s.description, s.descriptionEn)}</span>
                   <span className="option-end">
-                    {minutes(s.durationMinutes)}, {format.money(s.priceCents)}
+                    {t.minutes(s.durationMinutes)}, {format.money(s.priceCents)}
                   </span>
                 </label>
               ))}
@@ -122,7 +124,7 @@ export function Booking() {
 
           {service && (
             <fieldset>
-              <legend>La cine?</legend>
+              <legend>{t.booking.who}</legend>
               <div className="options">
                 {candidates?.map((person) => (
                   <label key={person.id} className="option">
@@ -134,7 +136,7 @@ export function Booking() {
                     />
                     <strong>{person.name}</strong>
                     <span>
-                      {person.title}. {person.bio}
+                      {pick(person.title, person.titleEn)}. {pick(person.bio, person.bioEn)}
                     </span>
                     {person.address && <span>{person.address}</span>}
                   </label>
@@ -145,7 +147,7 @@ export function Booking() {
 
           {service && specialist && (
             <section>
-              <h2>Când?</h2>
+              <h2>{t.booking.when}</h2>
               <WeekPicker
                 key={`${service.id}-${specialist.id}`}
                 serviceId={service.id}
@@ -162,23 +164,20 @@ export function Booking() {
             day={startsAt ? format.day(startsAt) : null}
             hours={startsAt && endsAt ? `${format.time(startsAt)} – ${format.time(endsAt)}` : null}
             lines={[
-              { label: "Serviciu", value: service?.name ?? null },
-              { label: "Specialist", value: specialist?.name ?? null },
-              ...(specialist?.address ? [{ label: "Adresa", value: specialist.address }] : []),
-              { label: "Preț", value: service ? format.money(service.priceCents) : null },
+              { label: t.service, value: service ? pick(service.name, service.nameEn) : null },
+              { label: t.specialist, value: specialist?.name ?? null },
+              ...(specialist?.address ? [{ label: t.address, value: specialist.address }] : []),
+              { label: t.price, value: service ? format.money(service.priceCents) : null },
             ]}
           >
             {deposit > 0 && (
-              <p>
-                Pentru confirmare se plătește un avans de {format.money(deposit)}. Îl primiți înapoi
-                dacă anulați cu cel puțin {clinic.freeCancellationHours} de ore înainte.
-              </p>
+              <p>{t.booking.deposit(format.money(deposit), clinic.freeCancellationHours)}</p>
             )}
             {byReception && startsAt && <PatientPicker value={patient} onChange={setPatient} />}
             <Failure error={confirm.error} />
             {startsAt && !me && (
-              <Link className="button" to="/intrare" state={{ page: "/" } satisfies WayBack}>
-                Intrați în cont și confirmați
+              <Link className="button" to="/sign-in" state={{ page: "/" } satisfies WayBack}>
+                {t.booking.signInAndConfirm}
               </Link>
             )}
             {(!startsAt || me) && (
@@ -188,7 +187,7 @@ export function Booking() {
                 disabled={!startsAt || confirm.isPending || (byReception && !patient)}
                 onClick={() => confirm.mutate()}
               >
-                {deposit > 0 ? "Continuați la plată" : "Confirmați programarea"}
+                {deposit > 0 ? t.booking.continueToPayment : t.booking.confirm}
               </button>
             )}
           </AppointmentCard>
