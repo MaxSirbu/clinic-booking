@@ -12,6 +12,7 @@ export type EmailKind =
   | "booking_moved"
   | "time_is_free"
   | "reminder"
+  | "review"
   | "paid_too_late"
   | "find_bookings"
   | "choose_password";

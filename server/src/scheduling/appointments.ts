@@ -1,3 +1,4 @@
+import { countProducts } from "../admin/stock.ts";
 import type { User } from "../auth/sessions.ts";
 import type { Config } from "../config.ts";
 import { type Db, inTransaction, type Pool } from "../db/pool.ts";
@@ -44,6 +45,7 @@ export type Appointment = {
   patientPhone: string | null;
   patientNote: string;
   recommendations: string;
+  review: { rating: number; comment: string } | null;
   /** The language of the patient's emails. Null means the clinic's. Not sent to the browser either. */
   patientLanguage: Language | null;
 };
@@ -59,6 +61,8 @@ const SELECT_APPOINTMENTS = `
          a.hold_expires_at AS "holdExpiresAt",
          a.patient_note  AS "patientNote",
          a.recommendations,
+         CASE WHEN rv.rating IS NOT NULL
+              THEN json_build_object('rating', rv.rating, 'comment', rv.comment) END AS review,
          pay.status      AS "paymentStatus",
          sv.id           AS "serviceId",
          sv.name         AS "serviceName",
@@ -78,6 +82,7 @@ const SELECT_APPOINTMENTS = `
   JOIN specialists sp ON sp.id = a.specialist_id
   JOIN users su       ON su.id = sp.user_id
   JOIN patients p     ON p.id = a.patient_id
+  LEFT JOIN reviews rv ON rv.appointment_id = a.id
   LEFT JOIN rooms r ON r.id = a.room_id
   LEFT JOIN payments pay ON pay.appointment_id = a.id
 `;
@@ -357,8 +362,10 @@ export async function recordOutcome(
       [id, outcome, now],
     );
     const appointment = (await findAppointment(db, id))!;
-    if (updated.rowCount === 1) await noteChange(db, id, outcome, user, now);
-    else if (appointment.status !== outcome) {
+    if (updated.rowCount === 1) {
+      await noteChange(db, id, outcome, user, now);
+      await countProducts(db, id, outcome === "completed", user, now);
+    } else if (appointment.status !== outcome) {
       await refuseAfterSalary(db, id);
       throw new AppError(409, "not_started", {
         en: "Attendance is noted after the start time.",
@@ -390,6 +397,19 @@ export async function appointmentsToRemind(db: Db, now: Date): Promise<Appointme
        AND a.starts_at > $1 AND a.starts_at <= $1::timestamptz + interval '24 hours'
        AND a.created_at < a.starts_at - interval '24 hours'
        AND NOT EXISTS (SELECT 1 FROM emails WHERE once_key = 'reminder:' || a.id)`,
+    [now],
+  );
+  return result.rows;
+}
+
+/** Visits that ended between an hour and three days ago. Older ones are not worth asking about. */
+export async function appointmentsToReview(db: Db, now: Date): Promise<Appointment[]> {
+  const result = await db.query<Appointment>(
+    `${SELECT_APPOINTMENTS}
+     WHERE a.status = 'completed' AND rv.rating IS NULL
+       AND a.ends_at <= $1::timestamptz - interval '1 hour'
+       AND a.ends_at > $1::timestamptz - interval '3 days'
+       AND NOT EXISTS (SELECT 1 FROM emails WHERE once_key = 'review:' || a.id)`,
     [now],
   );
   return result.rows;

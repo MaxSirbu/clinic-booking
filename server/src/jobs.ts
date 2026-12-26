@@ -1,6 +1,7 @@
 import type { Context } from "./app.ts";
 import { sendWaitingEmails } from "./email/outbox.ts";
 import { queueReminders } from "./email/reminders.ts";
+import { queueReviewRequests } from "./patients/reviews.ts";
 import { expireUnpaid } from "./payments/payments.ts";
 import { checkWaitingList } from "./scheduling/waiting-list.ts";
 
@@ -10,6 +11,7 @@ export async function runJobs(ctx: Context) {
   await expireUnpaid(pool, now());
   await checkWaitingList(ctx);
   await queueReminders(pool, config, now());
+  await queueReviewRequests(ctx);
   if (mailer) await sendWaitingEmails(pool, mailer, now());
   await pool.query("DELETE FROM sessions WHERE expires_at <= $1", [now()]);
   await pool.query("DELETE FROM password_links WHERE expires_at <= $1", [now()]);

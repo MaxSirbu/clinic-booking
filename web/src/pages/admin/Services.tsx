@@ -7,7 +7,7 @@ import { Modal } from "../../components/Modal.tsx";
 import { Page } from "../../components/Page.tsx";
 import { useFormat } from "../../format.ts";
 import { useLanguage } from "../../language.ts";
-import { useAdminServices, useRooms } from "../../queries.ts";
+import { useAdminServices, useProducts, useRooms } from "../../queries.ts";
 import { Rooms } from "./Rooms.tsx";
 
 export function Services() {
@@ -53,6 +53,7 @@ function ServiceForm(props: { service: AdminServiceView | null; onClose: () => v
   const { t } = useLanguage();
   const { service } = props;
   const rooms = useRooms();
+  const products = useProducts();
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (form: FormData) => {
@@ -67,6 +68,9 @@ function ServiceForm(props: { service: AdminServiceView | null; onClose: () => v
         depositCents: Math.round(Number(form.get("deposit")) * 100),
         breakMinutes: Number(form.get("break")),
         roomIds: form.getAll("room").map(Number),
+        products: products.data
+          ?.map((p) => ({ productId: p.id, quantity: Number(form.get(`product-${p.id}`)) }))
+          .filter((use) => use.quantity > 0),
         active: form.has("active"),
       };
       return service
@@ -163,6 +167,26 @@ function ServiceForm(props: { service: AdminServiceView | null; onClose: () => v
             ))}
           </fieldset>
         )}
+        {products.data && products.data.length > 0 && (
+          <fieldset className="field">
+            <legend>{t.services.uses}</legend>
+            <div className="fields">
+              {products.data.map((product) => (
+                <Field
+                  key={product.id}
+                  label={`${product.name} (${product.unit})`}
+                  name={`product-${product.id}`}
+                  type="number"
+                  min={0}
+                  max={10000}
+                  defaultValue={
+                    service?.products.find((use) => use.productId === product.id)?.quantity ?? 0
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
         <label className="check">
           <input type="checkbox" name="active" defaultChecked={service?.active ?? true} />
           {t.services.active}
@@ -170,7 +194,7 @@ function ServiceForm(props: { service: AdminServiceView | null; onClose: () => v
         {service && <p className="hint">{t.services.oldOnes}</p>}
         <Failure error={save.error} />
         <div className="actions">
-          <button type="submit" className="button" disabled={save.isPending}>
+          <button type="submit" className="button" disabled={save.isPending || !products.data}>
             {t.save}
           </button>
           <button type="button" className="button quiet" onClick={props.onClose}>

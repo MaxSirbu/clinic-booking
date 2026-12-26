@@ -9,6 +9,7 @@ import { Page } from "../components/Page.tsx";
 import { PatientFields, readPatient } from "../components/PatientFields.tsx";
 import { PatientPicker, type PickedPatient } from "../components/PatientPicker.tsx";
 import { RepeatFields, readRepeat } from "../components/RepeatFields.tsx";
+import { Rating } from "../components/Stars.tsx";
 import { WaitingListForm } from "../components/WaitingListForm.tsx";
 import { WeekPicker } from "../components/WeekPicker.tsx";
 import { type Draft, EMPTY, useDraft } from "../draft.ts";
@@ -180,6 +181,7 @@ export function Booking() {
                       {pick(person.title, person.titleEn)}. {pick(person.bio, person.bioEn)}
                     </span>
                     {person.address && <span>{person.address}</span>}
+                    <Rating rating={person.rating} reviews={person.reviews} />
                   </label>
                 ))}
               </div>

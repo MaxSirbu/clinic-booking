@@ -8,6 +8,7 @@ import { DepositNote } from "../components/DepositNote.tsx";
 import { Failure, ListState } from "../components/form.tsx";
 import { MoveAppointment } from "../components/MoveAppointment.tsx";
 import { Page } from "../components/Page.tsx";
+import { ReviewForm } from "../components/ReviewForm.tsx";
 import { useFormat } from "../format.ts";
 import { useLanguage } from "../language.ts";
 import { useBooking, useClinic } from "../queries.ts";
@@ -85,6 +86,7 @@ function Details({ booking: a }: { booking: BookingView }) {
           <p className="written-text">{a.recommendations}</p>
         </section>
       )}
+      {a.status === "completed" && <ReviewForm booking={a} />}
       <Failure error={pay.error ?? cancel.error} />
       <div className="actions">
         {active && !started && (

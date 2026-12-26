@@ -23,6 +23,8 @@ export type Specialist = {
   address: string;
   active: boolean;
   serviceIds: number[];
+  rating: number | null;
+  reviews: number;
 };
 
 const SERVICE_COLUMNS = `
@@ -42,12 +44,20 @@ export async function listServices(db: Db, options: { includeInactive: boolean }
   return result.rows;
 }
 
+/** For a query over specialists as s and users as u. */
+export const SPECIALIST_COLUMNS = `
+  s.id, u.full_name AS name, s.address, s.active,
+  s.title, s.title_en AS "titleEn", s.bio, s.bio_en AS "bioEn",
+  ARRAY(SELECT service_id FROM specialist_services
+        WHERE specialist_id = s.id ORDER BY service_id) AS "serviceIds",
+  (SELECT round(avg(rating), 1)::float FROM reviews r JOIN appointments a ON a.id = r.appointment_id
+   WHERE a.specialist_id = s.id) AS rating,
+  (SELECT count(*)::int FROM reviews r JOIN appointments a ON a.id = r.appointment_id
+   WHERE a.specialist_id = s.id) AS reviews`;
+
 export async function listSpecialists(db: Db, options: { includeInactive: boolean }) {
   const result = await db.query<Specialist>(
-    `SELECT s.id, u.full_name AS name, s.address, s.active,
-            s.title, s.title_en AS "titleEn", s.bio, s.bio_en AS "bioEn",
-            ARRAY(SELECT service_id FROM specialist_services
-                  WHERE specialist_id = s.id ORDER BY service_id) AS "serviceIds"
+    `SELECT ${SPECIALIST_COLUMNS}
      FROM specialists s
      JOIN users u ON u.id = s.user_id
      WHERE s.active OR $1

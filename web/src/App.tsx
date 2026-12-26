@@ -11,9 +11,13 @@ import { Finance } from "./pages/admin/Finance.tsx";
 import { Packages } from "./pages/admin/Packages.tsx";
 import { Payroll } from "./pages/admin/Payroll.tsx";
 import { Refunds } from "./pages/admin/Refunds.tsx";
+import { Reports } from "./pages/admin/Reports.tsx";
+import { Reviews } from "./pages/admin/Reviews.tsx";
 import { Services } from "./pages/admin/Services.tsx";
 import { SpecialistPage } from "./pages/admin/SpecialistPage.tsx";
 import { Specialists } from "./pages/admin/Specialists.tsx";
+import { Stock } from "./pages/admin/Stock.tsx";
+import { Team } from "./pages/admin/Team.tsx";
 import { WaitingList } from "./pages/admin/WaitingList.tsx";
 import { Booking } from "./pages/Booking.tsx";
 import { BookingPage } from "./pages/BookingPage.tsx";
@@ -107,6 +111,10 @@ export function App() {
           <Route path="finance" element={<Finance />} />
           <Route path="payroll" element={<Payroll />} />
           <Route path="packages" element={<Packages />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="reviews" element={<Reviews />} />
+          <Route path="stock" element={<Stock />} />
+          <Route path="team" element={<Team />} />
           <Route path="refunds" element={<Refunds />} />
           <Route path="emails" element={<Emails />} />
         </Route>

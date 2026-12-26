@@ -24,6 +24,7 @@ const LINKS = {
     ["/patients", "patients"],
     ["/waiting-list", "waitingList"],
     ["/admin/finance", "money"],
+    ["/admin/reports", "reports"],
     ["/admin/specialists", "clinic"],
   ],
 } as const;
@@ -37,8 +38,14 @@ const SECTIONS = [
     ["/admin/refunds", "refunds"],
   ],
   [
+    ["/admin/reports", "reports"],
+    ["/admin/reviews", "reviews"],
+  ],
+  [
     ["/admin/specialists", "specialists"],
     ["/admin/services", "services"],
+    ["/admin/stock", "stock"],
+    ["/admin/team", "team"],
     ["/admin/emails", "emails"],
   ],
 ] as const;

@@ -14,9 +14,14 @@ import type {
   PatientCard,
   PatientList,
   PayrollRow,
+  ProductView,
+  ReportView,
+  ReviewView,
   RoomView,
   ServiceView,
   SpecialistView,
+  StockMove,
+  TeamMember,
   TimeOffView,
   UserView,
   VisitHistory,
@@ -118,6 +123,37 @@ export const usePayroll = (until: string) =>
     queryKey: ["money", "payroll", until],
     queryFn: () => api<PayrollRow[]>("GET", `/admin/payroll?until=${until}`),
     placeholderData: (previous) => previous,
+  });
+
+export const useReport = ({ from, to }: { from: string; to: string }) =>
+  useQuery({
+    queryKey: ["money", "report", from, to],
+    queryFn: () => api<ReportView>("GET", `/admin/report?from=${from}&to=${to}`),
+    placeholderData: (previous) => previous,
+  });
+
+export const useReviews = () =>
+  useQuery({
+    queryKey: ["reviews"],
+    queryFn: () => api<ReviewView[]>("GET", "/admin/reviews"),
+  });
+
+export const useProducts = () =>
+  useQuery({
+    queryKey: ["products"],
+    queryFn: () => api<ProductView[]>("GET", "/admin/products"),
+  });
+
+export const useStockMoves = (productId: number) =>
+  useQuery({
+    queryKey: ["products", productId],
+    queryFn: () => api<StockMove[]>("GET", `/admin/products/${productId}/moves`),
+  });
+
+export const useTeam = () =>
+  useQuery({
+    queryKey: ["team"],
+    queryFn: () => api<TeamMember[]>("GET", "/admin/team"),
   });
 
 export const useWaitingList = () =>

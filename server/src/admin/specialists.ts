@@ -2,6 +2,7 @@ import { type Static, Type } from "typebox";
 import type { App, Context } from "../app.ts";
 import { allow } from "../auth/guards.ts";
 import { sendPasswordLink } from "../auth/password-links.ts";
+import { SPECIALIST_COLUMNS } from "../catalog/queries.ts";
 import { type Db, inTransaction } from "../db/pool.ts";
 import { AppError, isUniqueViolation, notFound } from "../errors.ts";
 import { AdminSpecialistView, Id, IdParams, Shift } from "../schemas.ts";
@@ -19,10 +20,7 @@ export const SpecialistProfile = Type.Object({
 
 async function listAll(db: Db) {
   const result = await db.query<AdminSpecialistView>(
-    `SELECT s.id, u.full_name AS name, u.email, s.address, s.active,
-            s.title, s.title_en AS "titleEn", s.bio, s.bio_en AS "bioEn",
-            ARRAY(SELECT service_id FROM specialist_services
-                  WHERE specialist_id = s.id ORDER BY service_id) AS "serviceIds",
+    `SELECT ${SPECIALIST_COLUMNS}, u.email,
             COALESCE(
               (SELECT json_agg(json_build_object(
                         'weekday', weekday,

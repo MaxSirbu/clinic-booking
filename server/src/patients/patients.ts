@@ -163,6 +163,11 @@ export function erasePatient(pool: Pool, id: number, now: Date) {
        WHERE patient_id = $1`,
       [id],
     );
+    await db.query(
+      `UPDATE reviews SET comment = ''
+       WHERE appointment_id IN (SELECT id FROM appointments WHERE patient_id = $1)`,
+      [id],
+    );
     await db.query("DELETE FROM waiting_list WHERE patient_id = $1", [id]);
     // Relatives can share the address, and their emails are not part of this wish.
     await db.query(

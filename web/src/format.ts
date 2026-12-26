@@ -37,8 +37,9 @@ export function useFormat() {
     shortDate: (instant: string) =>
       date(dateOf(instant), { day: "numeric", month: "short", year: "numeric" }),
     hourOf: (instant: string) => Number(time(instant).slice(0, 2)),
+    number: (value: number) => new Intl.NumberFormat(locale).format(value),
     money: (cents: number) =>
-      `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(cents / 100)} ${
+      `${new Intl.NumberFormat(locale, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(cents / 100)} ${
         currency === "MDL" || currency === "RON" ? "lei" : currency
       }`,
   };

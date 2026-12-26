@@ -23,6 +23,7 @@ export async function documentApi(app: App) {
         },
         { name: "Patients", description: "Cards, notes and earlier visits" },
         { name: "Money", description: "Accounts, packages and salaries" },
+        { name: "Stock", description: "Products and what visits use up" },
         { name: "Reception", description: "What happens at the desk" },
         { name: "Account", description: "Sign-in" },
         { name: "Administration", description: "How the clinic is set up" },

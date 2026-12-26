@@ -41,7 +41,7 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
     async (request, reply) => {
       const found = await pool.query<User & { passwordHash: string | null }>(
         `SELECT id, email, full_name AS "fullName", role, password_hash AS "passwordHash"
-         FROM users WHERE lower(email) = lower($1)`,
+         FROM users WHERE lower(email) = lower($1) AND disabled_at IS NULL`,
         [request.body.email.trim()],
       );
       const user = found.rows[0];
@@ -84,7 +84,7 @@ export function authRoutes(app: App, { config, pool, now }: Context) {
     async (request, reply) => {
       const found = await pool.query<User & { language: Language | null }>(
         `SELECT id, email, full_name AS "fullName", role, language FROM users
-         WHERE lower(email) = lower($1)`,
+         WHERE lower(email) = lower($1) AND disabled_at IS NULL`,
         [request.body.email.trim()],
       );
       const user = found.rows[0];

@@ -161,6 +161,15 @@ export function reminder(config: Config, a: Appointment) {
   ]);
 }
 
+export function askForReview(config: Config, a: Appointment) {
+  return message(config, a, { en: "How was your visit?", ro: "Cum a fost vizita?" }, [
+    {
+      en: `Thank you for coming to ${a.specialistName}. With the link below you can tell us how it was, and read the recommendations.`,
+      ro: `Vă mulțumim că ați venit la ${a.specialistName}. Cu linkul de mai jos ne puteți spune cum a fost și puteți citi recomandările.`,
+    },
+  ]);
+}
+
 export function paidTooLate(config: Config, a: Appointment) {
   const time = when(config, a.startsAt);
   return message(config, a, { en: "Payment came too late", ro: "Plata a ajuns prea târziu" }, [
@@ -197,8 +206,8 @@ const PASSWORD_EMAILS = {
   invited: (clinic: string) => ({
     subject: { en: "Your account at the clinic", ro: "Contul dumneavoastră la clinică" },
     before: {
-      en: `You have a new specialist account at ${clinic}. Choose your password here:`,
-      ro: `Vi s-a creat un cont de specialist la ${clinic}. Alegeți parola aici:`,
+      en: `You have a new account at ${clinic}. Choose your password here:`,
+      ro: `Vi s-a creat un cont la ${clinic}. Alegeți parola aici:`,
     },
     after: { en: "The link works for 7 days.", ro: "Linkul este valabil 7 zile." },
   }),

@@ -103,6 +103,7 @@ test("the English version of a service travels with it", async () => {
     depositCents: 0,
     breakMinutes: 0,
     roomIds: [],
+    products: [],
     active: true,
   });
   const [service] = (await clinic.app.inject("/api/services")).json();

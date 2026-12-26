@@ -50,11 +50,17 @@ export const ServiceView = Type.Object({
   active: Type.Boolean(),
 });
 
+export const ProductUse = Type.Object({
+  productId: Id,
+  quantity: Type.Integer({ minimum: 1, maximum: 10_000 }),
+});
+
 /** What the administrator also sees about a service. */
 export const AdminServiceView = Type.Object({
   ...ServiceView.properties,
   breakMinutes: Type.Integer({ description: "Kept free after every appointment" }),
   roomIds: Type.Array(Id, { description: "Where it can take place. Empty means anywhere." }),
+  products: Type.Array(ProductUse, { description: "What one visit uses up" }),
 });
 
 export const RoomView = Type.Object({ id: Id, name: Type.String(), active: Type.Boolean() });
@@ -69,6 +75,13 @@ export const SpecialistView = Type.Object({
   address: Type.String(),
   active: Type.Boolean(),
   serviceIds: Type.Array(Id),
+  rating: Type.Union([Type.Number(), Type.Null()], { description: "The average, from 1 to 5" }),
+  reviews: Type.Integer(),
+});
+
+export const ReviewInput = Type.Object({
+  rating: Type.Integer({ minimum: 1, maximum: 5 }),
+  comment: Type.String({ maxLength: 2000 }),
 });
 
 // What the patient sees with the link from the email. Their own email and phone are left out,
@@ -105,6 +118,7 @@ export const BookingView = Type.Object({
   patientName: Type.String(),
   patientNote: Type.String(),
   recommendations: Type.String({ description: "Written by the specialist after the visit" }),
+  review: Type.Union([ReviewInput, Type.Null()]),
 });
 
 /** The same appointment, for the people who work at the clinic. */
@@ -164,6 +178,12 @@ export const UserView = Type.Object({
   email: Type.String(),
   fullName: Type.String(),
   role: Type.Union([Type.Literal("specialist"), Type.Literal("reception"), Type.Literal("admin")]),
+});
+
+export const TeamMember = Type.Object({
+  ...UserView.properties,
+  invited: Type.Boolean({ description: "Has not chosen a password yet" }),
+  disabled: Type.Boolean(),
 });
 
 const Time = Type.String({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });
@@ -304,6 +324,70 @@ export const PatientCard = Type.Object({
   packages: Type.Array(PatientPackage),
 });
 
+export const ReviewView = Type.Object({
+  ...ReviewInput.properties,
+  appointmentId: Id,
+  patientName: Type.String(),
+  specialistName: Type.String(),
+  createdAt: Instant,
+});
+
+export const ProductView = Type.Object({
+  id: Id,
+  name: Type.String(),
+  unit: Type.String(),
+  left: Type.Integer(),
+  lowAt: Type.Integer(),
+  active: Type.Boolean(),
+});
+
+export const StockMove = Type.Object({
+  id: Id,
+  change: Type.Integer(),
+  reason: Type.Enum(["purchase", "visit", "correction"]),
+  note: Type.String(),
+  appointmentId: Type.Union([Id, Type.Null()]),
+  userName: Type.Union([Type.String(), Type.Null()]),
+  createdAt: Instant,
+});
+
+export const ReportView = Type.Object({
+  completed: Type.Integer(),
+  noShows: Type.Integer(),
+  cancelled: Type.Integer(),
+  confirmed: Type.Integer({ description: "Visits that are still to come" }),
+  averageCents: Type.Integer({ description: "The average price of a completed visit" }),
+  newPatients: Type.Integer(),
+  returningPatients: Type.Integer(),
+  bookedOnline: Type.Integer(),
+  bookedAtReception: Type.Integer(),
+  step: Type.Enum(["day", "week", "month"]),
+  steps: Type.Array(
+    Type.Object({
+      from: LocalDate,
+      to: LocalDate,
+      visits: Type.Integer(),
+      incomeCents: Type.Integer({ description: "Income minus refunds" }),
+    }),
+  ),
+  services: Type.Array(
+    Type.Object({
+      name: Type.String(),
+      nameEn: Type.String(),
+      visits: Type.Integer(),
+      valueCents: Type.Integer(),
+    }),
+  ),
+  specialists: Type.Array(
+    Type.Object({
+      name: Type.String(),
+      visits: Type.Integer(),
+      valueCents: Type.Integer(),
+      busyPercent: Type.Integer({ description: "Booked time out of the working hours" }),
+    }),
+  ),
+});
+
 /** What whoever treats a patient has to know. */
 export const VisitHistory = Type.Object({
   notes: Type.String(),
@@ -366,6 +450,11 @@ export type PatientUpdate = Static<typeof PatientUpdate>;
 export type PatientRow = Static<typeof PatientRow>;
 export type PatientList = Static<typeof PatientList>;
 export type PatientCard = Static<typeof PatientCard>;
+export type ReviewView = Static<typeof ReviewView>;
+export type ProductView = Static<typeof ProductView>;
+export type StockMove = Static<typeof StockMove>;
+export type ReportView = Static<typeof ReportView>;
+export type TeamMember = Static<typeof TeamMember>;
 export type LedgerEntry = Static<typeof LedgerEntry>;
 export type LedgerReport = Static<typeof LedgerReport>;
 export type PackageInput = Static<typeof PackageInput>;
